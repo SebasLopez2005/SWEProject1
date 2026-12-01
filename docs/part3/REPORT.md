@@ -123,6 +123,7 @@ for setup tasks, which leads to amendment v1.1.1.
 | Slice | Phases | Record | Result |
 | --- | --- | --- | --- |
 | P1 | 1–2 (T001–T026) | [09](prompts/09-implement-p1-foundation.md), [evidence](evidence/p1/README.md) | 26/78 tasks done; 29 tests pass; app opens offline to unit choice, then tabs |
+| P1 | 3, User Story 1 (T027–T043) | [10](prompts/10-implement-p1-us1.md), [evidence](evidence/p1/README.md) | 43/78 tasks done; 58 tests pass; ad hoc logging, resume after force-quit, undo, summary and previous performance verified on the simulator |
 
 Implementation exposed four problems the artifacts had not predicted (an npm peer conflict, a logging-type rule that misclassified Olympic lifts, tab routes that cannot host native large titles, and a missing index route). Each fix was written back into research.md, tasks.md or plan.md in the same PR, as the constitution's workflow section requires.
 

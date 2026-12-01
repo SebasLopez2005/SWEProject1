@@ -1,11 +1,88 @@
-// T025 placeholder — replaced by its story task (analyze finding H1) so every story builds alone.
-import { AppText, Screen } from '../../../ui/kit';
-import { colors } from '../../../ui/theme';
+// T041 — Train tab (FR-001, FR-002, FR-014): start an empty workout, or resume, finish now or
+// discard an unfinished one, however old it is.
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { View } from 'react-native';
+import { formatShortDate, todayLocal } from '../../../domain/dates';
+import { RepositoryError } from '../../../data/repository';
+import { useScoped, useSession } from '../../../state/session';
+import { AppText, Banner, Button, Card, confirm, Screen } from '../../../ui/kit';
+import { colors, space } from '../../../ui/theme';
 
-export default function TrainPlaceholder() {
+export default function Train() {
+  const { repo } = useSession();
+  const { data } = useScoped(['activeWorkout'], () => repo.getActiveWorkout());
+  const [error, setError] = useState<string | null>(null);
+  const active = data ?? null;
+
+  const start = async () => {
+    try {
+      setError(null);
+      await repo.startWorkout();
+      router.push('/workout');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Not saved. Try again.');
+    }
+  };
+
+  const finishNow = async () => {
+    if (!active) return;
+    try {
+      const { workout, droppedEntries } = await repo.finishWorkout(active.id, { finishNow: true });
+      router.push({ pathname: '/workout/summary/[id]', params: { id: workout.id, dropped: droppedEntries.join('|') } });
+    } catch (e) {
+      if (e instanceof RepositoryError && e.code === 'NEEDS_CONFIRMATION') {
+        confirm('Finish workout?', e.message, 'Finish', async () => {
+          const { workout } = await repo.finishWorkout(active.id, { finishNow: true, confirmSkips: true });
+          router.push({ pathname: '/workout/summary/[id]', params: { id: workout.id } });
+        }, false);
+      } else setError(e instanceof Error ? e.message : 'Not saved. Try again.');
+    }
+  };
+
+  const discard = () => {
+    if (!active) return;
+    const sets = active.entries.reduce((n, e) => n + e.sets.filter((s) => s.state === 'done').length, 0);
+    confirm('Discard this workout?', `${sets} recorded ${sets === 1 ? 'set' : 'sets'} will be deleted. This cannot be undone.`, 'Discard', () =>
+      repo.discardWorkout(active.id),
+    );
+  };
+
+  const doneSets = active?.entries.reduce((n, e) => n + e.sets.filter((s) => s.state === 'done').length, 0) ?? 0;
+  const isToday = active?.workoutDate === todayLocal();
+
   return (
     <Screen>
-      <AppText color={colors.muted}>Coming in a later task.</AppText>
+      <AppText variant="secondary" color={colors.muted}>
+        {formatShortDate(todayLocal())} · everything is saved on this phone
+      </AppText>
+      {error ? <Banner tone="danger">{error}</Banner> : null}
+      {active ? (
+        <Card style={{ borderWidth: 1, borderColor: colors.accent }}>
+          <AppText variant="caption" color={colors.accent} weight="700">
+            UNFINISHED WORKOUT
+          </AppText>
+          <AppText variant="headline">{active.routineName ?? 'Workout'}</AppText>
+          <AppText variant="secondary" color={colors.muted}>
+            {isToday ? 'Started today' : `Started ${formatShortDate(active.workoutDate)}`} · {doneSets} {doneSets === 1 ? 'set' : 'sets'} saved ·{' '}
+            {active.entries.map((e) => e.exercise.name).slice(0, 3).join(', ') || 'no exercises yet'}
+          </AppText>
+          <View style={{ gap: space.sm, marginTop: space.xs }}>
+            <Button title="Resume" onPress={() => router.push('/workout')} accessibilityLabel="Resume unfinished workout" />
+            <View style={{ flexDirection: 'row', gap: space.sm }}>
+              <Button title="Finish now" variant="secondary" onPress={finishNow} style={{ flex: 1 }} accessibilityLabel="Finish the unfinished workout now" />
+              <Button title="Discard" variant="danger" onPress={discard} style={{ flex: 1 }} accessibilityLabel="Discard the unfinished workout" />
+            </View>
+          </View>
+        </Card>
+      ) : (
+        <View style={{ gap: space.sm }}>
+          <Button title="Start empty workout" onPress={start} />
+          <AppText variant="secondary" color={colors.muted}>
+            Add exercises as you go. Each set is saved the moment you check it off, even with no signal.
+          </AppText>
+        </View>
+      )}
     </Screen>
   );
 }

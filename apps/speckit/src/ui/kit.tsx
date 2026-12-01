@@ -224,7 +224,9 @@ export function Group({ children }: { children: ReactNode }) {
   return (
     <View style={{ backgroundColor: colors.surface, borderRadius: radius.lg, overflow: 'hidden' }}>
       {items.map((child, i) => (
-        <View key={i} style={i > 0 ? { borderTopWidth: 0.5, borderTopColor: colors.separator, marginLeft: space.md } : undefined}>
+        <View key={i}>
+          {/* Hairline separator inset from the left edge; the row content itself is not shifted. */}
+          {i > 0 ? <View style={{ height: 0.5, backgroundColor: colors.separator, marginLeft: space.md }} /> : null}
           {child}
         </View>
       ))}

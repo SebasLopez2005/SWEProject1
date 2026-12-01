@@ -86,26 +86,26 @@ Single Expo project per plan.md: `src/app` (routes), `src/domain`, `src/data`, `
 
 ### Tests for User Story 1 (write first, expect failures)
 
-- [ ] T027 [P] [US1] Write tests for ad hoc prefill (previous set in entry, else latest completed working set, else empty; converted when units differ) in tests/domain/prefill.test.ts (FR-006)
-- [ ] T028 [P] [US1] Write tests for the summary (duration, completed counts, weighted volume in display unit, reps-only and timed totals separate) in tests/domain/summary.test.ts (FR-010)
-- [ ] T029 [P] [US1] Write repository tests for start/one active (`ACTIVE_EXISTS`), add entry, record by logging type with `VALIDATION`, edit, delete and renumber, undo delete, finish rules (`NOTHING_RECORDED`, empty entries dropped), discard with tombstone, one outbox row per mutation in tests/repository/workout.test.ts (FR-001, FR-002, FR-005, FR-008, FR-009, FR-013, FR-015)
-- [ ] T030 [P] [US1] Write a durability test: record 20 sets, close and reopen the database file, expect 20 done sets and the active workout; inject 3 storage failures and expect none recorded in tests/repository/durability.test.ts (SC-002, FR-012, FR-014)
-- [ ] T031 [P] [US1] Write tests for previous performance (latest finished workout only, reflects edits and deletions, "no previous record") and exercise search (case-insensitive substring, muscle filter, 10 recent first) in tests/repository/reads.test.ts (FR-007, FR-018)
+- [X] T027 [P] [US1] Write tests for ad hoc prefill (previous set in entry, else latest completed working set, else empty; converted when units differ) in tests/domain/prefill.test.ts (FR-006)
+- [X] T028 [P] [US1] Write tests for the summary (duration, completed counts, weighted volume in display unit, reps-only and timed totals separate) in tests/domain/summary.test.ts (FR-010)
+- [X] T029 [P] [US1] Write repository tests for start/one active (`ACTIVE_EXISTS`), add entry, record by logging type with `VALIDATION`, edit, delete and renumber, undo delete, finish rules (`NOTHING_RECORDED`, empty entries dropped), discard with tombstone, one outbox row per mutation in tests/repository/workout.test.ts (FR-001, FR-002, FR-005, FR-008, FR-009, FR-013, FR-015)
+- [X] T030 [P] [US1] Write a durability test: record 20 sets, close and reopen the database file, expect 20 done sets and the active workout; inject 3 storage failures and expect none recorded in tests/repository/durability.test.ts (SC-002, FR-012, FR-014)
+- [X] T031 [P] [US1] Write tests for previous performance (latest finished workout only, reflects edits and deletions, "no previous record") and exercise search (case-insensitive substring, muscle filter, 10 recent first) in tests/repository/reads.test.ts (FR-007, FR-018)
 
 ### Implementation for User Story 1
 
-- [ ] T032 [P] [US1] Implement ad hoc prefill in src/domain/prefill.ts (FR-006)
-- [ ] T033 [P] [US1] Implement the summary calculator in src/domain/summary.ts (FR-010)
-- [ ] T034 [US1] Implement `startWorkout`, `addEntry` (updates `data-model.md` exercise.last_used_at), `recordSet`, `editSet`, `deleteSet`, `deleteEntry`, `undoDelete` (stores `data-model.md` device_state.undo_snapshot), renumbering `data-model.md` entry.position and set_row.position, setting set_row.completed_at and workout.last_set_at in src/data/repository.ts
-- [ ] T035 [US1] Implement `finishWorkout` (ad hoc rules, `data-model.md` workout.finished_at), `discardWorkout`, `getActiveWorkout`, `getWorkout`, `previousPerformance`, `suggestSet` and `searchExercises` in src/data/repository.ts (FR-009, FR-015)
-- [ ] T036 [US1] Implement "Finish now" for a reopened workout with `data-model.md` workout.finished_at set to workout.last_set_at, plus a repository test in tests/repository/workout.test.ts (FR-014, clarification 3)
-- [ ] T037 [P] [US1] Build the exercise picker (search field, muscle filter chips, recent section, results list) in src/app/exercise-picker.tsx (FR-018)
-- [ ] T038 [P] [US1] Build the inline set row (fields by `data-model.md` exercise.logging_type, prefilled values, single check-mark, inline validation message, done tint, row menu Edit/Delete) in src/ui/SetRow.tsx (FR-003, FR-004, FR-005, BL-06)
-- [ ] T039 [US1] Build the entry card (exercise name, "Last time" line, set rows, add set, delete entry with confirmation and Undo) in src/ui/EntryCard.tsx (FR-007, FR-008)
-- [ ] T040 [US1] Build the active workout screen (save-state label, entry cards, Add exercise, Finish, Discard with confirmation; subscribes to `activeWorkout` only and patches the changed row from the mutation result) in src/app/workout/index.tsx (FR-012, FR-016, FR-033)
-- [ ] T041 [US1] Replace the placeholder Train tab with the real one (Start empty workout; resume prompt with Resume / Finish now / Discard when a workout is active) in src/app/(tabs)/train/index.tsx (FR-001, FR-002, FR-014)
-- [ ] T042 [US1] Build the finish summary in src/app/workout/summary/[id].tsx (FR-010)
-- [ ] T043 [US1] Run quickstart scenarios 2–4 on the iPhone 17 Pro simulator in airplane mode; save screenshots in docs/part3/evidence/p1/ (SC-001)
+- [X] T032 [P] [US1] Implement ad hoc prefill in src/domain/prefill.ts (FR-006)
+- [X] T033 [P] [US1] Implement the summary calculator in src/domain/summary.ts (FR-010)
+- [X] T034 [US1] Implement `startWorkout`, `addEntry` (updates `data-model.md` exercise.last_used_at), `recordSet`, `editSet`, `deleteSet`, `deleteEntry`, `undoDelete` (stores `data-model.md` device_state.undo_snapshot), renumbering `data-model.md` entry.position and set_row.position, setting set_row.completed_at and workout.last_set_at in src/data/repository.ts
+- [X] T035 [US1] Implement `finishWorkout` (ad hoc rules, `data-model.md` workout.finished_at), `discardWorkout`, `getActiveWorkout`, `getWorkout`, `previousPerformance`, `suggestSet` and `searchExercises` in src/data/repository.ts (FR-009, FR-015)
+- [X] T036 [US1] Implement "Finish now" for a reopened workout with `data-model.md` workout.finished_at set to workout.last_set_at, plus a repository test in tests/repository/workout.test.ts (FR-014, clarification 3)
+- [X] T037 [P] [US1] Build the exercise picker (search field, muscle filter chips, recent section, results list) in src/app/exercise-picker.tsx (FR-018)
+- [X] T038 [P] [US1] Build the inline set row (fields by `data-model.md` exercise.logging_type, prefilled values, single check-mark, inline validation message, done tint, row menu Edit/Delete) in src/ui/SetRow.tsx (FR-003, FR-004, FR-005, BL-06)
+- [X] T039 [US1] Build the entry card (exercise name, "Last time" line, set rows, add set, delete entry with confirmation and Undo) in src/ui/EntryCard.tsx (FR-007, FR-008)
+- [X] T040 [US1] Build the active workout screen (save-state label, entry cards, Add exercise, Finish, Discard with confirmation; subscribes to `activeWorkout` only and patches the changed row from the mutation result) in src/app/workout/index.tsx (FR-012, FR-016, FR-033)
+- [X] T041 [US1] Replace the placeholder Train tab with the real one (Start empty workout; resume prompt with Resume / Finish now / Discard when a workout is active) in src/app/(tabs)/train/index.tsx (FR-001, FR-002, FR-014)
+- [X] T042 [US1] Build the finish summary in src/app/workout/summary/[id].tsx (FR-010)
+- [X] T043 [US1] Run quickstart scenarios 2–4 on the iPhone 17 Pro simulator in airplane mode; save screenshots in docs/part3/evidence/p1/ (SC-001)
 
 **Checkpoint**: User Story 1 is the MVP and works on its own
 
@@ -208,7 +208,7 @@ Single Expo project per plan.md: `src/app` (routes), `src/domain`, `src/data`, `
 - [ ] T074 Measure SC-003 (one tap, under 0.5 s with 30 workouts) and SC-005 / quickstart scenario 10 (UI-04 density) on the simulator; record results in docs/part3/evidence/p1/README.md
 - [ ] T075 [P] Audit accessibility labels, 44 pt targets and VoiceOver order on all P1 screens; fix in src/ui/ and src/app/ (FR-032)
 - [ ] T076 [P] Write apps/speckit/README.md (setup, scripts, catalog licence and attribution, how to run quickstart) (Constitution I catalog attribution)
-- [ ] T077 Run `npm run typecheck`, `npm run lint`, `npm test` and the full quickstart; list anything not verified in docs/part3/evidence/p1/README.md (Constitution VI)
+- [ ] T077 Run `npm run typecheck`, `npm run lint`, `npm test` and the full quickstart, including Story 1 in a release build with the network off (a development build cannot run offline because it loads JavaScript from Metro); list anything not verified in docs/part3/evidence/p1/README.md (Constitution VI)
 - [ ] T078 Time one person new to the app (not the developer) starting an ad hoc workout, adding an exercise, recording three sets and finishing without help; record the time and any confusion in docs/part3/evidence/p1/README.md (SC-004)
 
 ---

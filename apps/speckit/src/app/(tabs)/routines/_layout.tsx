@@ -10,7 +10,9 @@ export default function RoutinesStack() {
         headerShadowVisible: false,
         headerLargeTitleShadowVisible: false,
         headerStyle: { backgroundColor: colors.canvas },
-        headerLargeStyle: { backgroundColor: colors.canvas },
+        // iOS 26: an opaque large-header background draws over the large title, so it stays
+        // transparent and the canvas shows through (found during T041).
+        headerLargeStyle: { backgroundColor: 'transparent' },
         headerTitleStyle: { color: colors.text },
         headerLargeTitleStyle: { color: colors.text },
         headerTintColor: colors.accent,

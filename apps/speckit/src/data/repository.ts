@@ -3,12 +3,33 @@
 // scopes it touched (Constitution II, FR-012, FR-013). Later phases add workout and routine
 // methods to this class.
 import type { ChangeScope } from '../state/changes';
-import { validateDefaultRest } from '../domain/validation';
-import type { Settings, TextScale, Unit } from '../domain/types';
+import { isFutureDate, isValidDateString, todayLocal } from '../domain/dates';
+import { prefillAdHoc, type Prefill } from '../domain/prefill';
+import { validateActual, validateDefaultRest } from '../domain/validation';
+import type { Actuals, Exercise, Settings, TextScale, Unit } from '../domain/types';
 import { seedCatalog, type CatalogFile } from './catalog';
-import type { SqlDriver } from './driver';
+import type { SqlDriver, SqlValue } from './driver';
 import { appendOperation, listOperations, type OutboxOperation } from './outbox';
 import { migrate } from './schema';
+import {
+  ENTRY_COLUMNS,
+  loadWorkout,
+  mapExercise,
+  mapSet,
+  SET_COLUMNS,
+  workoutPayload,
+  type ExerciseRow,
+  type SetView,
+  type WorkoutView,
+} from './workouts';
+
+export type { EntryView, SetView, WorkoutView } from './workouts';
+
+export type PreviousPerformance = { workoutId: string; date: string; sets: SetView[] };
+
+type UndoSnapshot =
+  | { kind: 'set'; workoutId: string; row: Record<string, SqlValue> }
+  | { kind: 'entry'; workoutId: string; row: Record<string, SqlValue>; sets: Record<string, SqlValue>[] };
 
 export type RepositoryErrorCode =
   | 'VALIDATION'
@@ -122,5 +143,326 @@ export class Repository {
   /** Pending changes waiting for the P2 uploader, oldest first. */
   pendingOperations(): Promise<OutboxOperation[]> {
     return listOperations(this.db, this.ownerId);
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Workouts (User Story 1). Each mutation writes the workout snapshot to the outbox in the
+  // same transaction (FR-013) and clears the undo snapshot unless it is itself a delete.
+
+  private today(): string {
+    return todayLocal(new Date(this.deps.now()));
+  }
+
+  private async requireWorkout(db: SqlDriver, id: string): Promise<WorkoutView> {
+    const w = await loadWorkout(db, id);
+    if (!w) throw new RepositoryError('NOT_FOUND', 'That workout no longer exists.');
+    return w;
+  }
+
+  /** Writes the workout's current snapshot to the outbox and returns it. */
+  private async queueWorkout(tx: SqlDriver, workoutId: string): Promise<WorkoutView> {
+    const w = await this.requireWorkout(tx, workoutId);
+    await appendOperation(tx, this.deps, {
+      ownerId: this.ownerId,
+      aggregateType: 'workout',
+      aggregateId: w.id,
+      baseRevision: w.revision,
+      payload: workoutPayload(w),
+    });
+    return w;
+  }
+
+  private clearUndoIn(tx: SqlDriver) {
+    return tx.run('UPDATE device_state SET undo_snapshot = NULL WHERE id = 1');
+  }
+
+  private async entryContext(db: SqlDriver, entryId: string) {
+    const row = await db.get<{ workout_id: string; unit: Unit; state: string; logging_type: Exercise['loggingType']; exercise_id: string }>(
+      `SELECT e.workout_id, e.unit, w.state, x.logging_type, e.exercise_id
+         FROM entry e JOIN workout w ON w.id = e.workout_id JOIN exercise x ON x.id = e.exercise_id
+        WHERE e.id = ?`,
+      [entryId],
+    );
+    if (!row) throw new RepositoryError('NOT_FOUND', 'That exercise is no longer in the workout.');
+    if (row.state !== 'active') throw new RepositoryError('VALIDATION', 'This workout is already finished.', 'workout');
+    return row;
+  }
+
+  private checkActuals(type: Exercise['loggingType'], a: Actuals, entryUnit: Unit) {
+    const unit = type === 'weight_reps' ? (a.unit ?? entryUnit) : null;
+    const normalized: Actuals = {
+      loadTenths: type === 'weight_reps' ? (a.loadTenths ?? null) : null,
+      unit,
+      reps: type === 'seconds' ? null : (a.reps ?? null),
+      seconds: type === 'seconds' ? (a.seconds ?? null) : null,
+      rir: a.rir ?? null,
+    };
+    const v = validateActual(type, normalized);
+    if (!v.ok) throw new RepositoryError('VALIDATION', v.message, v.field);
+    return normalized;
+  }
+
+  /** FR-001, FR-002, FR-011. */
+  async startWorkout(opts: { date?: string } = {}): Promise<WorkoutView> {
+    const today = this.today();
+    const date = opts.date ?? today;
+    if (!isValidDateString(date)) throw new RepositoryError('VALIDATION', 'Choose a valid date.', 'date');
+    if (isFutureDate(date, today)) throw new RepositoryError('VALIDATION', 'Workouts cannot be dated in the future.', 'date');
+    const active = await this.db.get<{ id: string }>("SELECT id FROM workout WHERE owner_id = ? AND state = 'active'", [this.ownerId]);
+    if (active) throw new RepositoryError('ACTIVE_EXISTS', 'Finish or discard the unfinished workout first.', undefined, { workoutId: active.id });
+    const id = this.deps.uuid();
+    return this.mutate(['activeWorkout'], async (tx) => {
+      await tx.run(
+        "INSERT INTO workout (id, owner_id, workout_date, state, started_at, revision) VALUES (?, ?, ?, 'active', ?, 0)",
+        [id, this.ownerId, date, date === today ? this.deps.now() : null],
+      );
+      await this.clearUndoIn(tx);
+      return this.queueWorkout(tx, id);
+    });
+  }
+
+  async getActiveWorkout(): Promise<WorkoutView | null> {
+    const row = await this.db.get<{ id: string }>("SELECT id FROM workout WHERE owner_id = ? AND state = 'active'", [this.ownerId]);
+    return row ? loadWorkout(this.db, row.id) : null;
+  }
+
+  async getWorkout(id: string): Promise<WorkoutView> {
+    return this.requireWorkout(this.db, id);
+  }
+
+  /** FR-001: appends an exercise; FR-018 recent list. */
+  async addEntry(workoutId: string, exerciseId: string): Promise<WorkoutView> {
+    const settings = await this.getSettings();
+    return this.mutate(['activeWorkout', 'exercises'], async (tx) => {
+      const w = await this.requireWorkout(tx, workoutId);
+      if (w.state !== 'active') throw new RepositoryError('VALIDATION', 'This workout is already finished.', 'workout');
+      const ex = await tx.get<{ id: string }>('SELECT id FROM exercise WHERE id = ?', [exerciseId]);
+      if (!ex) throw new RepositoryError('NOT_FOUND', 'That exercise is not in the library.');
+      await tx.run('INSERT INTO entry (id, workout_id, exercise_id, position, unit) VALUES (?, ?, ?, ?, ?)', [
+        this.deps.uuid(),
+        workoutId,
+        exerciseId,
+        w.entries.length + 1,
+        settings.unit ?? 'kg',
+      ]);
+      await tx.run('UPDATE exercise SET last_used_at = ? WHERE id = ?', [this.deps.now(), exerciseId]);
+      await this.clearUndoIn(tx);
+      return this.queueWorkout(tx, workoutId);
+    });
+  }
+
+  /**
+   * Records a set (FR-003–FR-005, FR-012). `setId` null appends a new done row; otherwise a
+   * pending row becomes done.
+   */
+  async recordSet(entryId: string, setId: string | null, actuals: Actuals): Promise<WorkoutView> {
+    const ctx = await this.entryContext(this.db, entryId);
+    const a = this.checkActuals(ctx.logging_type, actuals, ctx.unit);
+    const now = this.deps.now();
+    return this.mutate(['activeWorkout'], async (tx) => {
+      if (setId) {
+        const r = await tx.run(
+          `UPDATE set_row SET state = 'done', actual_load_tenths = ?, actual_unit = ?, actual_reps = ?, actual_seconds = ?,
+             actual_rir = ?, completed_at = ? WHERE id = ? AND entry_id = ? AND state = 'pending'`,
+          [a.loadTenths ?? null, a.unit ?? null, a.reps ?? null, a.seconds ?? null, a.rir ?? null, now, setId, entryId],
+        );
+        if (r.changes !== 1) throw new RepositoryError('NOT_FOUND', 'That set is no longer waiting to be recorded.');
+      } else {
+        const max = await tx.get<{ p: number | null }>('SELECT MAX(position) AS p FROM set_row WHERE entry_id = ?', [entryId]);
+        await tx.run(
+          `INSERT INTO set_row (id, entry_id, position, phase, state, actual_load_tenths, actual_unit, actual_reps, actual_seconds, actual_rir, completed_at)
+           VALUES (?, ?, ?, 'working', 'done', ?, ?, ?, ?, ?, ?)`,
+          [this.deps.uuid(), entryId, (max?.p ?? 0) + 1, a.loadTenths ?? null, a.unit ?? null, a.reps ?? null, a.seconds ?? null, a.rir ?? null, now],
+        );
+      }
+      await tx.run('UPDATE workout SET last_set_at = ? WHERE id = ?', [now, ctx.workout_id]);
+      await this.clearUndoIn(tx);
+      return this.queueWorkout(tx, ctx.workout_id);
+    });
+  }
+
+  /** FR-008: correct a recorded set with the same validation. */
+  async editSet(setId: string, actuals: Actuals): Promise<WorkoutView> {
+    const row = await this.db.get<{ entry_id: string; state: string }>('SELECT entry_id, state FROM set_row WHERE id = ?', [setId]);
+    if (!row) throw new RepositoryError('NOT_FOUND', 'That set no longer exists.');
+    if (row.state !== 'done') throw new RepositoryError('VALIDATION', 'Only recorded sets can be edited.', 'state');
+    const ctx = await this.entryContext(this.db, row.entry_id);
+    const a = this.checkActuals(ctx.logging_type, actuals, ctx.unit);
+    return this.mutate(['activeWorkout'], async (tx) => {
+      await tx.run(
+        'UPDATE set_row SET actual_load_tenths = ?, actual_unit = ?, actual_reps = ?, actual_seconds = ?, actual_rir = ? WHERE id = ?',
+        [a.loadTenths ?? null, a.unit ?? null, a.reps ?? null, a.seconds ?? null, a.rir ?? null, setId],
+      );
+      await this.clearUndoIn(tx);
+      return this.queueWorkout(tx, ctx.workout_id);
+    });
+  }
+
+  /** FR-008: delete a set, renumber the rest, keep an undo snapshot. */
+  async deleteSet(setId: string): Promise<WorkoutView> {
+    const row = await this.db.get<Record<string, SqlValue>>(`SELECT ${SET_COLUMNS.join(', ')} FROM set_row WHERE id = ?`, [setId]);
+    if (!row) throw new RepositoryError('NOT_FOUND', 'That set no longer exists.');
+    const ctx = await this.entryContext(this.db, row.entry_id as string);
+    const snapshot: UndoSnapshot = { kind: 'set', workoutId: ctx.workout_id, row };
+    return this.mutate(['activeWorkout'], async (tx) => {
+      await tx.run('DELETE FROM set_row WHERE id = ?', [setId]);
+      await tx.run('UPDATE set_row SET position = position - 1 WHERE entry_id = ? AND position > ?', [row.entry_id, row.position]);
+      await tx.run('UPDATE device_state SET undo_snapshot = ? WHERE id = 1', [JSON.stringify(snapshot)]);
+      return this.queueWorkout(tx, ctx.workout_id);
+    });
+  }
+
+  /** FR-008: remove an exercise and its sets, keep an undo snapshot. */
+  async deleteEntry(entryId: string): Promise<WorkoutView> {
+    const row = await this.db.get<Record<string, SqlValue>>(`SELECT ${ENTRY_COLUMNS.join(', ')} FROM entry WHERE id = ?`, [entryId]);
+    if (!row) throw new RepositoryError('NOT_FOUND', 'That exercise is no longer in the workout.');
+    await this.entryContext(this.db, entryId);
+    const sets = await this.db.all<Record<string, SqlValue>>(`SELECT ${SET_COLUMNS.join(', ')} FROM set_row WHERE entry_id = ? ORDER BY position`, [entryId]);
+    const snapshot: UndoSnapshot = { kind: 'entry', workoutId: row.workout_id as string, row, sets };
+    return this.mutate(['activeWorkout'], async (tx) => {
+      await tx.run('DELETE FROM entry WHERE id = ?', [entryId]);
+      await tx.run('UPDATE entry SET position = position - 1 WHERE workout_id = ? AND position > ?', [row.workout_id, row.position]);
+      await tx.run('UPDATE device_state SET undo_snapshot = ? WHERE id = 1', [JSON.stringify(snapshot)]);
+      return this.queueWorkout(tx, row.workout_id as string);
+    });
+  }
+
+  async canUndo(): Promise<boolean> {
+    const r = await this.db.get<{ undo_snapshot: string | null }>('SELECT undo_snapshot FROM device_state WHERE id = 1');
+    return !!r?.undo_snapshot;
+  }
+
+  /** Leaving the workout screen ends the undo window (FR-008). Device state only. */
+  async clearUndo(): Promise<void> {
+    await this.db.run('UPDATE device_state SET undo_snapshot = NULL WHERE id = 1');
+  }
+
+  /** FR-008: restores the last deleted set or entry in place. */
+  async undoDelete(): Promise<WorkoutView> {
+    const r = await this.db.get<{ undo_snapshot: string | null }>('SELECT undo_snapshot FROM device_state WHERE id = 1');
+    if (!r?.undo_snapshot) throw new RepositoryError('NOT_FOUND', 'Nothing to undo.');
+    const snap = JSON.parse(r.undo_snapshot) as UndoSnapshot;
+    const insert = (table: string, row: Record<string, SqlValue>) => {
+      const cols = Object.keys(row);
+      return [`INSERT INTO ${table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`, cols.map((c) => row[c])] as const;
+    };
+    return this.mutate(['activeWorkout'], async (tx) => {
+      if (snap.kind === 'set') {
+        await tx.run('UPDATE set_row SET position = position + 1 WHERE entry_id = ? AND position >= ?', [snap.row.entry_id, snap.row.position]);
+        await tx.run(...insert('set_row', snap.row));
+      } else {
+        await tx.run('UPDATE entry SET position = position + 1 WHERE workout_id = ? AND position >= ?', [snap.row.workout_id, snap.row.position]);
+        await tx.run(...insert('entry', snap.row));
+        for (const s of snap.sets) await tx.run(...insert('set_row', s));
+      }
+      await this.clearUndoIn(tx);
+      return this.queueWorkout(tx, snap.workoutId);
+    });
+  }
+
+  /**
+   * FR-009, FR-010, FR-014, FR-024. Ad hoc: at least one recorded set; empty ad hoc entries are
+   * dropped. Planned rows still pending need `confirmSkips` and become skipped. `finishNow`
+   * (resume prompt) ends the duration at the last recorded set.
+   */
+  async finishWorkout(
+    workoutId: string,
+    opts: { confirmSkips?: boolean; finishNow?: boolean } = {},
+  ): Promise<{ workout: WorkoutView; droppedEntries: string[]; skippedCount: number }> {
+    const w = await this.requireWorkout(this.db, workoutId);
+    if (w.state !== 'active') throw new RepositoryError('VALIDATION', 'This workout is already finished.', 'workout');
+    const done = w.entries.reduce((n, e) => n + e.sets.filter((s) => s.state === 'done').length, 0);
+    if (done === 0) throw new RepositoryError('NOTHING_RECORDED', 'Record at least one set, or discard the workout.');
+    const pending = w.entries.reduce((n, e) => n + e.sets.filter((s) => s.state === 'pending').length, 0);
+    if (pending > 0 && !opts.confirmSkips) {
+      throw new RepositoryError('NEEDS_CONFIRMATION', `${pending} planned sets will be saved as skipped.`, undefined, { pending });
+    }
+    const dropped = w.entries.filter((e) => !e.planned && !e.sets.some((s) => s.state === 'done'));
+    const finishedAt = w.startedAt == null ? null : opts.finishNow ? (w.lastSetAt ?? w.startedAt) : this.deps.now();
+    const workout = await this.mutate(['activeWorkout', 'finishedWorkouts', 'rest'], async (tx) => {
+      await tx.run("UPDATE set_row SET state = 'skipped' WHERE state = 'pending' AND entry_id IN (SELECT id FROM entry WHERE workout_id = ?)", [workoutId]);
+      for (const e of dropped) await tx.run('DELETE FROM entry WHERE id = ?', [e.id]);
+      const remaining = await tx.all<{ id: string }>('SELECT id FROM entry WHERE workout_id = ? ORDER BY position', [workoutId]);
+      for (let i = 0; i < remaining.length; i++) await tx.run('UPDATE entry SET position = ? WHERE id = ?', [i + 1, remaining[i].id]);
+      await tx.run("UPDATE workout SET state = 'finished', finished_at = ? WHERE id = ?", [finishedAt, workoutId]);
+      await tx.run('UPDATE device_state SET undo_snapshot = NULL, rest_set_id = NULL, rest_deadline_at = NULL, rest_remaining_ms = NULL WHERE id = 1');
+      return this.queueWorkout(tx, workoutId);
+    });
+    return { workout, droppedEntries: dropped.map((e) => e.exercise.name), skippedCount: pending };
+  }
+
+  /** FR-015: removes an unfinished workout; a tombstone is queued for sync. */
+  async discardWorkout(workoutId: string): Promise<void> {
+    const w = await this.requireWorkout(this.db, workoutId);
+    await this.mutate(['activeWorkout', 'rest'], async (tx) => {
+      await tx.run('DELETE FROM workout WHERE id = ?', [workoutId]);
+      await tx.run('UPDATE device_state SET undo_snapshot = NULL, rest_set_id = NULL, rest_deadline_at = NULL, rest_remaining_ms = NULL WHERE id = 1');
+      await appendOperation(tx, this.deps, {
+        ownerId: this.ownerId,
+        aggregateType: 'workout',
+        aggregateId: workoutId,
+        baseRevision: w.revision,
+        payload: { deleted: true },
+      });
+    });
+  }
+
+  /** FR-007: the most recent finished workout with done sets of this exercise. */
+  async previousPerformance(exerciseId: string, excludeWorkoutId?: string): Promise<PreviousPerformance | null> {
+    const w = await this.db.get<{ id: string; workout_date: string }>(
+      `SELECT w.id, w.workout_date FROM workout w
+        WHERE w.owner_id = ? AND w.state = 'finished' AND w.id IS NOT ?
+          AND EXISTS (SELECT 1 FROM entry e JOIN set_row s ON s.entry_id = e.id
+                       WHERE e.workout_id = w.id AND e.exercise_id = ? AND s.state = 'done')
+        ORDER BY w.workout_date DESC, w.finished_at DESC LIMIT 1`,
+      [this.ownerId, excludeWorkoutId ?? null, exerciseId],
+    );
+    if (!w) return null;
+    const sets = await this.db.all<Parameters<typeof mapSet>[0]>(
+      `SELECT s.*, s.entry_id FROM set_row s JOIN entry e ON e.id = s.entry_id
+        WHERE e.workout_id = ? AND e.exercise_id = ? AND s.state = 'done' ORDER BY e.position, s.position`,
+      [w.id, exerciseId],
+    );
+    return { workoutId: w.id, date: w.workout_date, sets: sets.map(mapSet) };
+  }
+
+  /** FR-006: suggestion for the next ad hoc row of an entry. */
+  async suggestSet(entryId: string): Promise<Prefill> {
+    const ctx = await this.db.get<{ workout_id: string; exercise_id: string; unit: Unit; logging_type: Exercise['loggingType'] }>(
+      'SELECT e.workout_id, e.exercise_id, e.unit, x.logging_type FROM entry e JOIN exercise x ON x.id = e.exercise_id WHERE e.id = ?',
+      [entryId],
+    );
+    if (!ctx) throw new RepositoryError('NOT_FOUND', 'That exercise is no longer in the workout.');
+    const entrySets = (await this.db.all<Parameters<typeof mapSet>[0]>('SELECT * FROM set_row WHERE entry_id = ? ORDER BY position', [entryId])).map(mapSet);
+    const prev = await this.previousPerformance(ctx.exercise_id, ctx.workout_id);
+    return prefillAdHoc({
+      loggingType: ctx.logging_type,
+      entryUnit: ctx.unit,
+      entrySets,
+      latestPrevious: prev ? prev.sets[prev.sets.length - 1] : null,
+    });
+  }
+
+  /** FR-018: substring search ignoring case, optional muscle filter, recent first. */
+  async searchExercises(q: { text: string; muscle?: string; limit?: number }): Promise<Exercise[]> {
+    const where: string[] = [];
+    const params: SqlValue[] = [];
+    const text = q.text.trim();
+    if (text) {
+      where.push("name LIKE ? ESCAPE '\\' COLLATE NOCASE");
+      params.push(`%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
+    }
+    if (q.muscle) {
+      where.push('primary_muscles LIKE ?');
+      params.push(`%"${q.muscle}"%`);
+    }
+    const rows = await this.db.all<ExerciseRow & { last_used_at: number | null }>(
+      `SELECT * FROM exercise ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+        ORDER BY (last_used_at IS NULL), last_used_at DESC, name COLLATE NOCASE LIMIT ?`,
+      [...params, q.limit ?? 200],
+    );
+    const recent = rows.filter((r) => r.last_used_at != null).slice(0, 10);
+    const rest = rows.filter((r) => !recent.includes(r)).sort((a, b) => a.name.localeCompare(b.name));
+    return [...recent, ...rest].map(mapExercise);
   }
 }
