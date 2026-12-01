@@ -118,6 +118,14 @@ After the fixes every requirement and success criterion maps to a task, and all 
 source. The critical finding also showed that the constitution's wording was impossible to meet
 for setup tasks, which leads to amendment v1.1.1.
 
+## 5b. Implementation log
+
+| Slice | Phases | Record | Result |
+| --- | --- | --- | --- |
+| P1 | 1–2 (T001–T026) | [09](prompts/09-implement-p1-foundation.md), [evidence](evidence/p1/README.md) | 26/78 tasks done; 29 tests pass; app opens offline to unit choice, then tabs |
+
+Implementation exposed four problems the artifacts had not predicted (an npm peer conflict, a logging-type rule that misclassified Olympic lifts, tab routes that cannot host native large titles, and a missing index route). Each fix was written back into research.md, tasks.md or plan.md in the same PR, as the constitution's workflow section requires.
+
 ## 6. Research, data model and other artifacts
 
 To be completed.

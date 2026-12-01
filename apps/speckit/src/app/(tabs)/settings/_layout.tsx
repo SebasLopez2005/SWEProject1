@@ -1,0 +1,23 @@
+// T025 — stack for the Settings tab so it gets a native large-title header (UI-04).
+import { Stack } from 'expo-router';
+import { colors } from '../../../ui/theme';
+
+export default function SettingsStack() {
+  return (
+    <Stack
+      screenOptions={{
+        headerLargeTitle: true,
+        headerShadowVisible: false,
+        headerLargeTitleShadowVisible: false,
+        headerStyle: { backgroundColor: colors.canvas },
+        headerLargeStyle: { backgroundColor: colors.canvas },
+        headerTitleStyle: { color: colors.text },
+        headerLargeTitleStyle: { color: colors.text },
+        headerTintColor: colors.accent,
+        contentStyle: { backgroundColor: colors.canvas },
+      }}
+    >
+      <Stack.Screen name="index" options={{ title: 'Settings' }} />
+    </Stack>
+  );
+}

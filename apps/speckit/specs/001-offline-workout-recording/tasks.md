@@ -50,29 +50,29 @@ Single Expo project per plan.md: `src/app` (routes), `src/domain`, `src/data`, `
 
 ### Tests for the foundation (write first, expect failures)
 
-- [ ] T007 [P] Write unit tests for dates (today, `YYYY-MM-DD`, future check, timezone-independent) in tests/domain/dates.test.ts (FR-011)
-- [ ] T008 [P] Write unit tests for units (tenths parse/format, kg↔lb with 2.20462, one-decimal display, summing unrounded values) in tests/domain/units.test.ts (FR-029)
-- [ ] T009 [P] Write unit tests for validation of every constrained field in tests/domain/validation.test.ts (FR-005, FR-019, FR-020, FR-026)
-- [ ] T010 Write repository foundation tests (migrations idempotent, catalog seed idempotent by stable ID, settings update writes exactly one outbox row, a thrown error inside a transaction leaves no rows) in tests/repository/foundation.test.ts (FR-013, FR-017)
+- [X] T007 [P] Write unit tests for dates (today, `YYYY-MM-DD`, future check, timezone-independent) in tests/domain/dates.test.ts (FR-011)
+- [X] T008 [P] Write unit tests for units (tenths parse/format, kg↔lb with 2.20462, one-decimal display, summing unrounded values) in tests/domain/units.test.ts (FR-029)
+- [X] T009 [P] Write unit tests for validation of every constrained field in tests/domain/validation.test.ts (FR-005, FR-019, FR-020, FR-026)
+- [X] T010 Write repository foundation tests (migrations idempotent, catalog seed idempotent by stable ID, settings update writes exactly one outbox row, a thrown error inside a transaction leaves no rows) in tests/repository/foundation.test.ts (FR-013, FR-017)
 
 ### Implementation
 
-- [ ] T011 Define the `SqlDriver` port (`exec`, `all`, `get`, `run`, `transaction`) in src/data/driver.ts (research R3)
-- [ ] T012 [P] Implement the expo-sqlite adapter with WAL, foreign keys and `withExclusiveTransactionAsync` in src/data/expoDriver.ts (research R2)
-- [ ] T013 [P] Implement the node:sqlite adapter for tests in tests/nodeDriver.ts (research R3)
-- [ ] T014 Write migration v1 creating every table in `data-model.md` (profile, settings, exercise, workout, entry, set_row, routine, routine_item, device_state, outbox) with checks for `data-model.md` workout.state, set_row.state, set_row.phase, entry.unit, entry.rest_mode, entry.rest_s, workout.revision, profile.owner_kind, profile.schema_version and a partial unique index for one active workout per owner (FR-002) in src/data/schema.ts
-- [ ] T015 [P] Implement date helpers for `data-model.md` workout.workout_date in src/domain/dates.ts
-- [ ] T016 [P] Implement unit helpers for `data-model.md` set_row.actual_load_tenths, set_row.actual_unit and settings.unit in src/domain/units.ts (FR-029)
-- [ ] T017 [P] Implement validators for `data-model.md` set_row.actual_reps, set_row.actual_seconds, set_row.actual_rir, set_row.target_rir_min, set_row.target_rir_max, routine.name, routine_item.set_count, routine_item.rest_s and settings.default_rest_s in src/domain/validation.ts, returning field and allowed range
-- [ ] T018 Implement catalog seeding by stable UUID v5 from `data-model.md` exercise.source_id, updating `data-model.md` profile.catalog_version, in src/data/catalog.ts (FR-017)
-- [ ] T019 Implement `appendOperation` writing one row per mutation with `data-model.md` outbox.operation_id, outbox.local_seq, outbox.owner_id, outbox.base_revision, outbox.schema_version, outbox.timezone, outbox.aggregate_type, outbox.created_at and an outbox.payload valid against contracts/outbox-operation.schema.json in src/data/outbox.ts (FR-013)
-- [ ] T020 [P] Implement scoped change events (`activeWorkout`, `finishedWorkouts`, `routines`, `exercises`, `settings`, `rest`) in src/state/changes.ts (research R9)
-- [ ] T021 Implement the repository core: open and migrate, `RepositoryError` codes from contracts/repository.md, `getSettings` and `updateSettings` for `data-model.md` settings.unit, settings.show_equivalent, settings.text_scale, settings.default_rest_s, with `data-model.md` profile.owner_id = `device`, in src/data/repository.ts
-- [ ] T022 [P] Define theme tokens (graphite, charcoal, champagne) and the compact type scale multiplied by `data-model.md` settings.text_scale in src/ui/theme.ts (UI-01, research R10)
-- [ ] T023 [P] Build the UI kit (Text with scale, Button with Liquid Glass and solid fallback, NumberField, Card, ListRow, Segmented, ConfirmDialog; 44 pt targets and accessibility labels) in src/ui/kit.tsx (UI-02, FR-032)
-- [ ] T024 Implement the session provider (open database, seed catalog on first launch, expose repository, `useScoped(scopes, loader)` that reloads only while focused) in src/state/session.tsx (FR-033, research R9)
-- [ ] T025 Create the root stack and native tabs (Train, Routines, Settings) with large titles in src/app/_layout.tsx and src/app/(tabs)/_layout.tsx, plus placeholder screens src/app/(tabs)/train.tsx, src/app/(tabs)/routines.tsx and src/app/(tabs)/settings.tsx so every story builds on its own (UI-04)
-- [ ] T026 Implement the first-launch unit choice and redirect when `data-model.md` settings.unit is null in src/app/onboarding/unit.tsx (FR-028)
+- [X] T011 Define the `SqlDriver` port (`exec`, `all`, `get`, `run`, `transaction`) in src/data/driver.ts (research R3)
+- [X] T012 [P] Implement the expo-sqlite adapter with WAL, foreign keys and `withExclusiveTransactionAsync` in src/data/expoDriver.ts (research R2)
+- [X] T013 [P] Implement the node:sqlite adapter for tests in tests/nodeDriver.ts (research R3)
+- [X] T014 Write migration v1 creating every table in `data-model.md` (profile, settings, exercise, workout, entry, set_row, routine, routine_item, device_state, outbox) with checks for `data-model.md` workout.state, set_row.state, set_row.phase, entry.unit, entry.rest_mode, entry.rest_s, workout.revision, profile.owner_kind, profile.schema_version and a partial unique index for one active workout per owner (FR-002) in src/data/schema.ts
+- [X] T015 [P] Implement date helpers for `data-model.md` workout.workout_date in src/domain/dates.ts
+- [X] T016 [P] Implement unit helpers for `data-model.md` set_row.actual_load_tenths, set_row.actual_unit and settings.unit in src/domain/units.ts (FR-029)
+- [X] T017 [P] Implement validators for `data-model.md` set_row.actual_reps, set_row.actual_seconds, set_row.actual_rir, set_row.target_rir_min, set_row.target_rir_max, routine.name, routine_item.set_count, routine_item.rest_s and settings.default_rest_s in src/domain/validation.ts, returning field and allowed range
+- [X] T018 Implement catalog seeding by stable UUID v5 from `data-model.md` exercise.source_id, updating `data-model.md` profile.catalog_version, in src/data/catalog.ts (FR-017)
+- [X] T019 Implement `appendOperation` writing one row per mutation with `data-model.md` outbox.operation_id, outbox.local_seq, outbox.owner_id, outbox.base_revision, outbox.schema_version, outbox.timezone, outbox.aggregate_type, outbox.created_at and an outbox.payload valid against contracts/outbox-operation.schema.json in src/data/outbox.ts (FR-013)
+- [X] T020 [P] Implement scoped change events (`activeWorkout`, `finishedWorkouts`, `routines`, `exercises`, `settings`, `rest`) in src/state/changes.ts (research R9)
+- [X] T021 Implement the repository core: open and migrate, `RepositoryError` codes from contracts/repository.md, `getSettings` and `updateSettings` for `data-model.md` settings.unit, settings.show_equivalent, settings.text_scale, settings.default_rest_s, with `data-model.md` profile.owner_id = `device`, in src/data/repository.ts
+- [X] T022 [P] Define theme tokens (graphite, charcoal, champagne) and the compact type scale multiplied by `data-model.md` settings.text_scale in src/ui/theme.ts (UI-01, research R10)
+- [X] T023 [P] Build the UI kit (Text with scale, Button with Liquid Glass and solid fallback, NumberField, Card, ListRow, Segmented, ConfirmDialog; 44 pt targets and accessibility labels) in src/ui/kit.tsx (UI-02, FR-032)
+- [X] T024 Implement the session provider (open database, seed catalog on first launch, expose repository, `useScoped(scopes, loader)` that reloads only while focused) in src/state/session.tsx (FR-033, research R9)
+- [X] T025 Create the root stack and native tabs (Train, Routines, Settings) with large titles in src/app/_layout.tsx and src/app/(tabs)/_layout.tsx, plus a stack with a native large title per tab in src/app/(tabs)/{train,routines,settings}/_layout.tsx and placeholder screens src/app/(tabs)/{train,routines,settings}/index.tsx so every story builds on its own (path changed during implementation: native large titles need one stack per tab) (UI-04)
+- [X] T026 Implement the first-launch unit choice and redirect when `data-model.md` settings.unit is null in src/app/onboarding/unit.tsx (FR-028)
 
 **Checkpoint**: `npm test` passes T007–T010; the app launches offline to the unit choice, then to empty tabs
 
@@ -103,7 +103,7 @@ Single Expo project per plan.md: `src/app` (routes), `src/domain`, `src/data`, `
 - [ ] T038 [P] [US1] Build the inline set row (fields by `data-model.md` exercise.logging_type, prefilled values, single check-mark, inline validation message, done tint, row menu Edit/Delete) in src/ui/SetRow.tsx (FR-003, FR-004, FR-005, BL-06)
 - [ ] T039 [US1] Build the entry card (exercise name, "Last time" line, set rows, add set, delete entry with confirmation and Undo) in src/ui/EntryCard.tsx (FR-007, FR-008)
 - [ ] T040 [US1] Build the active workout screen (save-state label, entry cards, Add exercise, Finish, Discard with confirmation; subscribes to `activeWorkout` only and patches the changed row from the mutation result) in src/app/workout/index.tsx (FR-012, FR-016, FR-033)
-- [ ] T041 [US1] Replace the placeholder Train tab with the real one (Start empty workout; resume prompt with Resume / Finish now / Discard when a workout is active) in src/app/(tabs)/train.tsx (FR-001, FR-002, FR-014)
+- [ ] T041 [US1] Replace the placeholder Train tab with the real one (Start empty workout; resume prompt with Resume / Finish now / Discard when a workout is active) in src/app/(tabs)/train/index.tsx (FR-001, FR-002, FR-014)
 - [ ] T042 [US1] Build the finish summary in src/app/workout/summary/[id].tsx (FR-010)
 - [ ] T043 [US1] Run quickstart scenarios 2–4 on the iPhone 17 Pro simulator in airplane mode; save screenshots in docs/part3/evidence/p1/ (SC-001)
 
@@ -127,10 +127,10 @@ Single Expo project per plan.md: `src/app` (routes), `src/domain`, `src/data`, `
 - [ ] T046 [P] [US2] Implement planned-row prefill in src/domain/prefill.ts (FR-006)
 - [ ] T047 [US2] Implement `saveRoutine`, `deleteRoutine`, `listRoutines`, `getRoutine` validating `data-model.md` routine.name, routine_item.set_count, routine_item.target_reps, routine_item.target_seconds, routine_item.target_load_tenths, routine_item.target_rir_min, routine_item.target_rir_max, routine_item.rest_mode in src/data/repository.ts
 - [ ] T048 [US2] Implement `startFromRoutine` (snapshot to entries and pending rows with `data-model.md` set_row.target_reps, set_row.target_seconds, set_row.target_load_tenths, set_row.target_unit, set_row.target_rir_min, set_row.target_rir_max, workout.routine_id, workout.routine_name, entry.planned), `skipSet`, `unskipSet`, `undoSet`, extra sets on planned workouts and planned finish rules in src/data/repository.ts (FR-021, FR-023, FR-024)
-- [ ] T049 [P] [US2] Replace the placeholder Routines tab with the routine list (list with exercise summary, New routine, delete with named confirmation) in src/app/(tabs)/routines.tsx (FR-019)
+- [ ] T049 [P] [US2] Replace the placeholder Routines tab with the routine list (list with exercise summary, New routine, delete with named confirmation) in src/app/(tabs)/routines/index.tsx (FR-019)
 - [ ] T050 [US2] Build the routine editor (name, add exercise via picker, reorder, set count, rep or time target by logging type, optional load and unit, RIR range, rest default/custom/off; inline errors) in src/app/routine/[id].tsx (FR-019, FR-020)
 - [ ] T051 [US2] Extend SetRow with the target caption, Skip/Unskip and Undo for done rows in src/ui/SetRow.tsx (FR-022)
-- [ ] T052 [US2] Add routine start buttons to the Train tab and the planned-finish confirmation ("N planned sets will be saved as skipped") to the workout screen in src/app/(tabs)/train.tsx and src/app/workout/index.tsx (FR-024)
+- [ ] T052 [US2] Add routine start buttons to the Train tab and the planned-finish confirmation ("N planned sets will be saved as skipped") to the workout screen in src/app/(tabs)/train/index.tsx and src/app/workout/index.tsx (FR-024)
 - [ ] T053 [US2] Run quickstart scenario 5 on the simulator; save screenshots in docs/part3/evidence/p1/
 
 **Checkpoint**: User Stories 1 and 2 both work independently
@@ -174,7 +174,7 @@ Single Expo project per plan.md: `src/app` (routes), `src/domain`, `src/data`, `
 
 - [ ] T062 [US4] Implement `saveWorkoutAsRoutine` and `startWorkout({ date })` for `data-model.md` workout.workout_date in src/data/repository.ts
 - [ ] T063 [P] [US4] Add "Save as routine" (name field, review list, "use results as targets" switch) to src/app/workout/summary/[id].tsx (FR-025)
-- [ ] T064 [P] [US4] Add "Log an earlier workout" with a date picker that disables future dates to src/app/(tabs)/train.tsx (FR-011)
+- [ ] T064 [P] [US4] Add "Log an earlier workout" with a date picker that disables future dates to src/app/(tabs)/train/index.tsx (FR-011)
 - [ ] T065 [US4] Run quickstart scenario 7 on the simulator; save screenshots in docs/part3/evidence/p1/
 
 ---
@@ -193,7 +193,7 @@ Single Expo project per plan.md: `src/app` (routes), `src/domain`, `src/data`, `
 ### Implementation for User Story 5
 
 - [ ] T068 [P] [US5] Implement weight formatting in src/domain/format.ts and use it in SetRow, EntryCard and the summary (FR-030)
-- [ ] T069 [US5] Replace the placeholder Settings tab with the settings screen (unit, show equivalent, text size 100–200 %, default rest) in src/app/(tabs)/settings.tsx (FR-026, FR-028, FR-030, FR-032)
+- [ ] T069 [US5] Replace the placeholder Settings tab with the settings screen (unit, show equivalent, text size 100–200 %, default rest) in src/app/(tabs)/settings/index.tsx (FR-026, FR-028, FR-030, FR-032)
 - [ ] T070 [US5] Add the per-row unit switch with a Convert / Keep prompt that writes `data-model.md` entry.unit in src/ui/SetRow.tsx and `setEntryUnit` in src/data/repository.ts (FR-031)
 - [ ] T071 [US5] Make set rows wrap to two lines above 150 % text and check every P1 screen for clipped content in src/ui/SetRow.tsx and src/ui/kit.tsx (FR-032)
 - [ ] T072 [US5] Run quickstart scenarios 8–9 on the simulator; save screenshots in docs/part3/evidence/p1/ (SC-006, SC-007)

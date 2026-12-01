@@ -1,0 +1,52 @@
+// T025 — root stack. Opens the session, applies the text-size setting and gates first launch on
+// the unit choice (FR-028).
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { ActivityIndicator, View } from 'react-native';
+import { SessionProvider, useSession } from '../state/session';
+import { TextScaleContext } from '../ui/kit';
+import { colors } from '../ui/theme';
+
+function Loading() {
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.canvas }}>
+      <ActivityIndicator color={colors.accent} accessibilityLabel="Opening your workouts" />
+    </View>
+  );
+}
+
+function AppStack() {
+  const { settings } = useSession();
+  return (
+    <TextScaleContext.Provider value={settings.textScale / 100}>
+      <Stack
+        screenOptions={{
+          headerStyle: { backgroundColor: colors.canvas },
+          headerTintColor: colors.accent,
+          headerTitleStyle: { color: colors.text },
+          headerShadowVisible: false,
+          contentStyle: { backgroundColor: colors.canvas },
+        }}
+      >
+        <Stack.Screen name="index" options={{ headerShown: false }} />
+        <Stack.Protected guard={settings.unit !== null}>
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        </Stack.Protected>
+        <Stack.Protected guard={settings.unit === null}>
+          <Stack.Screen name="onboarding/unit" options={{ headerShown: false }} />
+        </Stack.Protected>
+      </Stack>
+    </TextScaleContext.Provider>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <>
+      <StatusBar style="light" />
+      <SessionProvider fallback={<Loading />}>
+        <AppStack />
+      </SessionProvider>
+    </>
+  );
+}
