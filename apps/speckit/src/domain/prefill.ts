@@ -41,7 +41,7 @@ export function prefillAdHoc(args: {
   entrySets: readonly DoneLike[];
   latestPrevious: DoneLike | null;
 }): Prefill {
-  const lastInEntry = [...args.entrySets].reverse().find((s) => s.state === 'done');
+  const lastInEntry = [...args.entrySets].reverse().find((s) => s.state === 'done' && (s as { phase?: string }).phase !== 'warmup');
   const source = lastInEntry ?? args.latestPrevious;
   if (!source) return { loadTenths: null, unit: args.entryUnit, reps: null, seconds: null, rir: null };
   return fromSet(source, args.loggingType, args.entryUnit);

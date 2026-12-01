@@ -310,7 +310,7 @@ export class Repository {
   private async assertKeepsADoneSet(db: SqlDriver, workoutId: string, removing: { setId?: string; entryId?: string }) {
     const r = await db.get<{ n: number }>(
       `SELECT COUNT(*) AS n FROM set_row s JOIN entry e ON e.id = s.entry_id
-        WHERE e.workout_id = ? AND s.state = 'done' AND s.id IS NOT ? AND e.id IS NOT ?`,
+        WHERE e.workout_id = ? AND s.state = 'done' AND s.phase = 'working' AND s.id IS NOT ? AND e.id IS NOT ?`,
       [workoutId, removing.setId ?? null, removing.entryId ?? null],
     );
     if ((r?.n ?? 0) === 0) {
@@ -381,6 +381,19 @@ export class Repository {
     });
   }
 
+  /** P5 FR-512, TR-04: adds a pending warm-up row before the entry's working rows. */
+  async addWarmupSet(entryId: string): Promise<WorkoutView> {
+    const ctx = await this.entryContext(this.db, entryId);
+    return this.mutate(this.scopesFor(ctx.state, []), async (tx) => {
+      const last = await tx.get<{ p: number | null }>("SELECT MAX(position) AS p FROM set_row WHERE entry_id = ? AND phase = 'warmup'", [entryId]);
+      const at = (last?.p ?? 0) + 1;
+      await tx.run('UPDATE set_row SET position = position + 1 WHERE entry_id = ? AND position >= ?', [entryId, at]);
+      await tx.run("INSERT INTO set_row (id, entry_id, position, phase, state) VALUES (?, ?, ?, 'warmup', 'pending')", [this.deps.uuid(), entryId, at]);
+      await this.clearUndoIn(tx);
+      return this.queueWorkout(tx, ctx.workout_id);
+    });
+  }
+
   /**
    * Records a set (FR-003–FR-005, FR-012). `setId` null appends a new done row; otherwise a
    * pending row becomes done.
@@ -391,6 +404,8 @@ export class Repository {
     const now = this.deps.now();
     const finished = ctx.state !== 'active';
     return this.mutate(this.scopesFor(ctx.state, ['rest']), async (tx) => {
+      // P5 FR-512: a warm-up row is recorded like any set but never starts rest.
+      const warmup = setId ? (await tx.get<{ phase: string }>('SELECT phase FROM set_row WHERE id = ?', [setId]))?.phase === 'warmup' : false;
       if (setId) {
         const r = await tx.run(
           `UPDATE set_row SET state = 'done', actual_load_tenths = ?, actual_unit = ?, actual_reps = ?, actual_seconds = ?,
@@ -412,7 +427,7 @@ export class Repository {
       await tx.run('UPDATE workout SET last_set_at = ? WHERE id = ?', [now, ctx.workout_id]);
       await this.clearUndoIn(tx);
       const view = await this.queueWorkout(tx, ctx.workout_id);
-      await this.startRestAfter(tx, view, entryId, now);
+      if (!warmup) await this.startRestAfter(tx, view, entryId, now);
       return view;
     });
   }
@@ -424,9 +439,9 @@ export class Repository {
    */
   private async startRestAfter(tx: SqlDriver, w: WorkoutView, entryId: string, now: number) {
     const entry = w.entries.find((e) => e.id === entryId);
-    const recorded = entry?.sets.filter((s) => s.state === 'done').sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0))[0];
+    const recorded = entry?.sets.filter((s) => s.state === 'done' && s.phase === 'working').sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0))[0];
     const planned = w.entries.some((e) => e.planned);
-    const anotherRemains = planned ? w.entries.some((e) => e.sets.some((s) => s.state === 'pending')) : true;
+    const anotherRemains = planned ? w.entries.some((e) => e.sets.some((s) => s.state === 'pending' && s.phase === 'working')) : true;
     let seconds: number | null = null;
     if (entry && recorded && anotherRemains && entry.restMode !== 'off') {
       seconds = entry.restMode === 'custom' && entry.restSeconds ? entry.restSeconds : (await this.getSettingsIn(tx)).defaultRestSeconds;
@@ -619,14 +634,14 @@ export class Repository {
       `SELECT w.id, w.workout_date FROM workout w
         WHERE w.owner_id = ? AND w.state = 'finished' AND w.id IS NOT ?
           AND EXISTS (SELECT 1 FROM entry e JOIN set_row s ON s.entry_id = e.id
-                       WHERE e.workout_id = w.id AND e.exercise_id = ? AND s.state = 'done')
+                       WHERE e.workout_id = w.id AND e.exercise_id = ? AND s.state = 'done' AND s.phase = 'working')
         ORDER BY w.workout_date DESC, w.finished_at DESC LIMIT 1`,
       [this.ownerId, excludeWorkoutId ?? null, exerciseId],
     );
     if (!w) return null;
     const sets = await this.db.all<Parameters<typeof mapSet>[0]>(
       `SELECT s.*, s.entry_id FROM set_row s JOIN entry e ON e.id = s.entry_id
-        WHERE e.workout_id = ? AND e.exercise_id = ? AND s.state = 'done' ORDER BY e.position, s.position`,
+        WHERE e.workout_id = ? AND e.exercise_id = ? AND s.state = 'done' AND s.phase = 'working' ORDER BY e.position, s.position`,
       [w.id, exerciseId],
     );
     return { workoutId: w.id, date: w.workout_date, sets: sets.map(mapSet) };

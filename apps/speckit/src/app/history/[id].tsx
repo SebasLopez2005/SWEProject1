@@ -44,7 +44,7 @@ export default function WorkoutDetail() {
         <AppText variant="title">{formatDayDate(w.workoutDate)}</AppText>
         <AppText color={colors.muted}>Duration: {formatDuration(s.durationMs)}</AppText>
         <AppText color={colors.muted} tabular>
-          {s.doneSets} sets · {roundOne(s.weightedVolume)} {unit} volume
+          {s.doneSets} working sets{s.warmupSets ? ` · ${s.warmupSets} warm-up` : ''} · {roundOne(s.weightedVolume)} {unit} volume
           {s.repsOnlyTotal ? ` · ${s.repsOnlyTotal} bodyweight reps` : ''}
           {s.secondsTotal ? ` · ${s.secondsTotal} s timed` : ''}
         </AppText>
@@ -66,10 +66,10 @@ export default function WorkoutDetail() {
             </Pressable>
             {e.sets
               .filter((x) => x.state === 'done')
-              .map((x, i) => (
+              .map((x, i, all) => (
                 <View key={x.id} style={{ flexDirection: 'row', gap: space.sm }}>
-                  <AppText color={colors.faint} tabular style={{ width: 22 }}>
-                    {i + 1}
+                  <AppText color={colors.faint} tabular style={{ width: 22 }} accessibilityLabel={x.phase === 'warmup' ? 'Warm-up' : `Set ${i + 1 - all.filter((y, j) => j < i && y.phase === 'warmup').length}`}>
+                    {x.phase === 'warmup' ? 'W' : i + 1 - all.filter((y, j) => j < i && y.phase === 'warmup').length}
                   </AppText>
                   <AppText tabular style={{ flex: 1 }}>
                     {e.exercise.loggingType === 'weight_reps' && x.actualLoadTenths != null && x.actualUnit

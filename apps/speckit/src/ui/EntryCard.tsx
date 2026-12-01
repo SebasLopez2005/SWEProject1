@@ -115,7 +115,7 @@ export function EntryCard({ workoutId, entry, onChanged, finished = false }: { w
       () => act(() => repo.deleteEntry(entry.id)),
     );
 
-  const deleteSet = (setId: string, n: number) =>
+  const deleteSet = (setId: string, n: number | string) =>
     confirm(`Delete set ${n}?`, undoNote, 'Delete', () => act(() => repo.deleteSet(setId)));
 
   return (
@@ -147,10 +147,15 @@ export function EntryCard({ workoutId, entry, onChanged, finished = false }: { w
           </AppText>
         </Pressable>
       </View>
-      {entry.sets.map((s, i) => (
+      {entry.sets.map((s, i) => {
+        // P5 FR-512: warm-ups show "W" and working sets are numbered on their own.
+        const warm = s.phase === 'warmup';
+        const n = warm ? entry.sets.slice(0, i + 1).filter((x) => x.phase === 'warmup').length : entry.sets.slice(0, i + 1).filter((x) => x.phase !== 'warmup').length;
+        return (
         <SetRow
           key={s.id}
-          number={i + 1}
+          number={warm ? 'W' : n}
+          name={warm ? `Warm-up ${n}` : undefined}
           loggingType={type}
           unit={entry.unit}
           set={s}
@@ -164,17 +169,18 @@ export function EntryCard({ workoutId, entry, onChanged, finished = false }: { w
           initial={plannedInitial.get(s.id)}
           target={describeTarget(s, type)}
           onRecord={(a) => record(s.id, a, s.state === 'pending')}
-          onDelete={() => deleteSet(s.id, i + 1)}
+          onDelete={() => deleteSet(s.id, n)}
           onSkip={() => act(() => repo.skipSet(s.id))}
           onUnskip={() => act(() => repo.unskipSet(s.id))}
           onUndo={entry.planned ? () => act(() => repo.undoSet(s.id)) : undefined}
         />
-      ))}
+        );
+      })}
       {/* Extra sets (FR-023): an ad hoc draft row once no planned row is waiting. */}
       {!hasPending ? (
         <SetRow
           key={`draft-${entry.sets.length}`}
-          number={entry.sets.length + 1}
+          number={entry.sets.filter((x) => x.phase !== 'warmup').length + 1}
           loggingType={type}
           unit={entry.unit}
           set={null}
@@ -188,6 +194,18 @@ export function EntryCard({ workoutId, entry, onChanged, finished = false }: { w
           Entering in {entry.unit}. {suggestion.load} {entry.unit} ={' '}
           {formatWeight(Math.round(Number(suggestion.load) * 10), entry.unit, other)}
         </AppText>
+      ) : null}
+      {!finished ? (
+        <Pressable
+          onPress={() => act(() => repo.addWarmupSet(entry.id))}
+          accessibilityRole="button"
+          accessibilityLabel={`Add a warm-up set to ${entry.exercise.name}. Warm-ups don't count as working sets.`}
+          style={{ minHeight: MIN_TARGET, justifyContent: 'center', alignSelf: 'flex-start' }}
+        >
+          <AppText variant="secondary" color={colors.accent}>
+            + Warm-up set
+          </AppText>
+        </Pressable>
       ) : null}
     </Card>
   );

@@ -28,7 +28,7 @@ export async function listHistory(
   }
   if (opts.exerciseId) {
     where.push(`EXISTS (SELECT 1 FROM entry e JOIN set_row s ON s.entry_id = e.id
-                        WHERE e.workout_id = w.id AND e.exercise_id = ? AND s.state = 'done')`);
+                        WHERE e.workout_id = w.id AND e.exercise_id = ? AND s.state = 'done' AND s.phase = 'working')`);
     params.push(opts.exerciseId);
   }
   if (opts.after) {
@@ -45,7 +45,7 @@ export async function listHistory(
   const rows: HistoryRow[] = [];
   for (const w of page) {
     const entries = await db.all<{ name: string; done: number }>(
-      `SELECT x.name, (SELECT COUNT(*) FROM set_row s WHERE s.entry_id = e.id AND s.state = 'done') AS done
+      `SELECT x.name, (SELECT COUNT(*) FROM set_row s WHERE s.entry_id = e.id AND s.state = 'done' AND s.phase = 'working') AS done
          FROM entry e JOIN exercise x ON x.id = e.exercise_id WHERE e.workout_id = ? ORDER BY e.position`,
       [w.id],
     );
@@ -66,7 +66,7 @@ export async function listHistory(
 export async function exerciseHistory(db: SqlDriver, ownerId: string, exerciseId: string): Promise<ExerciseSession[]> {
   const workouts = await db.all<{ id: string; workout_date: string }>(
     `SELECT DISTINCT w.id, w.workout_date FROM workout w JOIN entry e ON e.workout_id = w.id JOIN set_row s ON s.entry_id = e.id
-      WHERE w.owner_id = ? AND w.state = 'finished' AND e.exercise_id = ? AND s.state = 'done'
+      WHERE w.owner_id = ? AND w.state = 'finished' AND e.exercise_id = ? AND s.state = 'done' AND s.phase = 'working'
       ORDER BY w.workout_date DESC, w.finished_at DESC`,
     [ownerId, exerciseId],
   );
@@ -74,7 +74,7 @@ export async function exerciseHistory(db: SqlDriver, ownerId: string, exerciseId
   for (const w of workouts) {
     const sets = await db.all<Parameters<typeof mapSet>[0]>(
       `SELECT s.* FROM set_row s JOIN entry e ON e.id = s.entry_id
-        WHERE e.workout_id = ? AND e.exercise_id = ? AND s.state = 'done' ORDER BY e.position, s.position`,
+        WHERE e.workout_id = ? AND e.exercise_id = ? AND s.state = 'done' AND s.phase = 'working' ORDER BY e.position, s.position`,
       [w.id, exerciseId],
     );
     out.push({ workoutId: w.id, workoutDate: w.workout_date, sets: sets.map(mapSet) });

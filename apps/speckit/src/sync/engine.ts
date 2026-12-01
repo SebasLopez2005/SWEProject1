@@ -288,9 +288,9 @@ export class SyncEngine {
               await tx.run(
                 `INSERT INTO set_row (id, entry_id, position, phase, state, target_reps, target_seconds, target_load_tenths, target_unit,
                    target_rir_min, target_rir_max, actual_load_tenths, actual_unit, actual_reps, actual_seconds, actual_rir, completed_at)
-                 VALUES (?, ?, ?, 'working', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                 [
-                  this.deps.uuid(), entryId, s.position, state, s.targetReps, s.targetSeconds, s.targetLoadTenths, s.targetUnit,
+                  this.deps.uuid(), entryId, s.position, s.phase, state, s.targetReps, s.targetSeconds, s.targetLoadTenths, s.targetUnit,
                   s.targetRirMin, s.targetRirMax, state === 'done' ? s.actualLoadTenths : null, state === 'done' ? s.actualUnit : null,
                   state === 'done' ? s.actualReps : null, state === 'done' ? s.actualSeconds : null, state === 'done' ? s.actualRir : null,
                   state === 'done' ? s.completedAt : null,
