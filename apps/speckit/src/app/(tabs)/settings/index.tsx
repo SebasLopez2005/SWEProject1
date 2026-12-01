@@ -63,6 +63,14 @@ export default function SettingsScreen() {
     <Screen>
       {error ? <Banner tone="danger">{error}</Banner> : null}
 
+      {/* T304: progress views live in Profile (FR-410, research R35). */}
+      <SectionHeader title="Progress" />
+      <Group>
+        <ListRow title="Progress" subtitle="Each exercise over time and weekly volume" onPress={() => router.push('/settings/progress' as Href)} />
+        <ListRow title="Muscle map" subtitle="Where you trained, from your sets" onPress={() => router.push('/settings/muscles' as Href)} />
+        <ListRow title="Monthly report" subtitle="Sessions, sets, volume and new bests" onPress={() => router.push('/settings/report' as Href)} />
+      </Group>
+
       <SectionHeader title="Account" />
       <Group>
         <ListRow

@@ -27,6 +27,26 @@ export const MUSCLE_TO_SLUGS: Record<string, FigureSlug[]> = {
 
 export const ALL_MUSCLES = Object.keys(MUSCLE_TO_SLUGS);
 
+/** Plain names for figure regions (P4 muscle map list and tap details). */
+export const SLUG_LABEL: Record<FigureSlug, string> = {
+  abs: 'Abs',
+  adductors: 'Adductors',
+  biceps: 'Biceps',
+  calves: 'Calves',
+  chest: 'Chest',
+  deltoids: 'Shoulders',
+  forearm: 'Forearms',
+  gluteal: 'Glutes',
+  hamstring: 'Hamstrings',
+  'lower-back': 'Lower back',
+  neck: 'Neck',
+  obliques: 'Obliques',
+  quadriceps: 'Quadriceps',
+  trapezius: 'Traps',
+  triceps: 'Triceps',
+  'upper-back': 'Upper back (lats and middle back)',
+};
+
 /** Primary regions are intensity 2, secondary 1; a region keeps its strongest intensity. */
 export function figureData(primary: readonly string[], secondary: readonly string[]): { slug: FigureSlug; intensity: 1 | 2 }[] {
   const out = new Map<FigureSlug, 1 | 2>();

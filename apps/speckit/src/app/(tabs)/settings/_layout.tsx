@@ -1,4 +1,4 @@
-// T025 — stack for the Settings tab so it gets a native large-title header (UI-04).
+// T025, T304 — stack for the Profile tab (named Settings until P4) so it gets a native large-title header (UI-04).
 import { Stack } from 'expo-router';
 import { colors } from '../../../ui/theme';
 
@@ -19,8 +19,11 @@ export default function SettingsStack() {
         contentStyle: { backgroundColor: colors.canvas },
       }}
     >
-      <Stack.Screen name="index" options={{ title: 'Settings' }} />
-      <Stack.Screen name="account" options={{ title: 'Account', headerLargeTitle: false, headerBackTitle: 'Settings' }} />
+      <Stack.Screen name="index" options={{ title: 'Profile' }} />
+      <Stack.Screen name="account" options={{ title: 'Account', headerLargeTitle: false, headerBackTitle: 'Profile' }} />
+      <Stack.Screen name="progress" options={{ title: 'Progress', headerLargeTitle: false, headerBackTitle: 'Profile' }} />
+      <Stack.Screen name="muscles" options={{ title: 'Muscle map', headerLargeTitle: false, headerBackTitle: 'Profile' }} />
+      <Stack.Screen name="report" options={{ title: 'Monthly report', headerLargeTitle: false, headerBackTitle: 'Profile' }} />
     </Stack>
   );
 }
