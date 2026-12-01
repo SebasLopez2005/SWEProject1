@@ -1,113 +1,110 @@
-# Implementation Plan: [FEATURE]
+# Implementation Plan: Accounts and Cloud Sync
 
-**Branch**: `[###-feature-name]` | **Date**: [DATE] | **Spec**: [link]
+**Branch**: `speckit/18-spec-p2-sync` | **Date**: 2026-12-01 | **Spec**: [spec.md](spec.md)
 
-**Input**: Feature specification from `/specs/[###-feature-name]/spec.md`
-
-**Note**: This template is filled in by the `/speckit-plan` command; its definition describes the execution workflow.
+**Input**: Feature specification from `/specs/002-account-sync/spec.md`
 
 ## Summary
 
-[Extract from feature spec: primary requirement + technical approach from research]
+Add accounts and two-way sync to the P1 app without changing how recording works. On the phone:
+- a SQLite migration v2 adds sync bookkeeping;
+- a `SyncEngine` uploads the existing outbox in order (coalesced per record) and pulls the
+  account's change feed;
+- signing in claims the device data once;
+- conflicts keep both versions until the lifter chooses.
+
+In the cloud, one Supabase migration creates an owner-scoped snapshot table, receipts, a change
+feed, RLS, and two RPC functions. The SQL is tested in PGlite, and the engine is tested against
+both a TypeScript fake and PGlite. Details: [research.md](research.md),
+[data-model.md](data-model.md), [contracts/](contracts), [quickstart.md](quickstart.md).
 
 ## Technical Context
 
-<!--
-  ACTION REQUIRED: Replace the content in this section with the technical details
-  for the project. The structure here is presented in advisory capacity to guide
-  the iteration process.
--->
+**Language/Version**: TypeScript (strict); SQL (Postgres 17 dialect, the version Supabase runs).
 
-**Language/Version**: [e.g., Python 3.11, Swift 5.9, Rust 1.75 or NEEDS CLARIFICATION]
+**Primary Dependencies**: everything from P1, plus `@supabase/supabase-js` 2.120. Dev only:
+`@electric-sql/pglite` 0.6.1 and the `supabase` CLI 3.4 (through npx, for the local stack).
 
-**Primary Dependencies**: [e.g., FastAPI, UIKit, LLVM or NEEDS CLARIFICATION]
+**Storage**:
+- Phone: SQLite v2 (`sync_record`, `sync_conflict`, `sync_state`, `profile.account_email`).
+- Cloud: Postgres tables `sync_record`, `sync_receipt`, `sync_change`.
 
-**Storage**: [if applicable, e.g., PostgreSQL, CoreData, files or N/A]
+**Testing**: Vitest. Cloud SQL runs in PGlite. The engine runs against `FakeGateway` and a
+PGlite gateway. Simulator scenarios use the development test server, or the local stack when
+Docker runs.
 
-**Testing**: [e.g., pytest, XCTest, cargo test or NEEDS CLARIFICATION]
+**Target Platform**: iOS 26, the same as P1.
 
-**Target Platform**: [e.g., Linux server, iOS 15+, WASM or NEEDS CLARIFICATION]
+**Project Type**: mobile app plus a hosted backend expressed as SQL migrations. There is no
+custom server.
 
-**Project Type**: [e.g., library/cli/web-service/mobile-app/compiler/desktop-app or NEEDS CLARIFICATION]
+**Performance Goals**: "Waiting to upload" within 1 s of a change. Upload within 5 s of
+reachability while active (SC-206). One round trip per changed record (R19).
 
-**Performance Goals**: [domain-specific, e.g., 1000 req/s, 10k lines/sec, 60 fps or NEEDS CLARIFICATION]
+**Constraints**:
+- Recording never waits for the network (Constitution II).
+- No secret keys on the phone (FR-219).
+- No cloud project is created by the agent (assumption in spec).
 
-**Constraints**: [domain-specific, e.g., <200ms p95, <100MB memory, offline-capable or NEEDS CLARIFICATION]
-
-**Scale/Scope**: [domain-specific, e.g., 10k users, 1M LOC, 50 screens or NEEDS CLARIFICATION]
+**Scale/Scope**: one or two phones per lifter, hundreds of records. The feed page size is 200.
 
 ## Constitution Check
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-[Gates determined based on constitution file]
+| Principle | Gate | Pre-research | Post-design |
+| --- | --- | --- | --- |
+| I. Design is the baseline | Cites FW-09, SCOPE, CONTRACTS sync 1–8 | Pass | Pass: R16–R21 map to CONTRACTS steps 4–8 |
+| II. Offline-first durability | Recording unchanged; six save states; nothing lost on failure | Pass: FR-207, FR-211, FR-216 | Pass: the outbox is deleted only after an ack (contract step 2.3); status rules in the data model |
+| III. Owner isolation and server integrity | RLS, revoke writes, checked RPC, no secrets | Pass: FR-206, FR-218, FR-219 | Pass: `auth.uid()` only; `SECURITY DEFINER` with an empty `search_path`; PGlite isolation test (SC-203) |
+| IV. Exact units and dates | Snapshots carry units and dates unchanged; future-date check in the declared timezone | Pass | Pass: R16 step 4 |
+| V. Fast, native, accessible | Sync never blocks the UI; status labels have screen-reader text | Pass | Pass: background engine; scoped `sync` event |
+| VI. Verified before claimed | Tests for SQL and engine; live Supabase reported unverified until configured | Pass | Pass: R22 |
+| VII. From scratch, priority slices | P2 only; no code from the Part 2 apps | Pass | Pass |
+
+No violations; Complexity Tracking is empty.
 
 ## Project Structure
 
 ### Documentation (this feature)
 
 ```text
-specs/[###-feature]/
-├── plan.md              # This file (/speckit-plan command output)
-├── research.md          # Phase 0 output (/speckit-plan command)
-├── data-model.md        # Phase 1 output (/speckit-plan command)
-├── quickstart.md        # Phase 1 output (/speckit-plan command)
-├── contracts/           # Phase 1 output (/speckit-plan command)
-└── tasks.md             # Phase 2 output (/speckit-tasks command - NOT created by /speckit-plan)
+specs/002-account-sync/
+├── plan.md  research.md  data-model.md  quickstart.md
+├── contracts/sync-gateway.md
+└── tasks.md            (from /speckit-tasks)
 ```
 
-### Source Code (repository root)
-<!--
-  ACTION REQUIRED: Replace the placeholder tree below with the concrete layout
-  for this feature. Delete unused options and expand the chosen structure with
-  real paths (e.g., apps/admin, packages/something). The delivered plan must
-  not include Option labels.
--->
+### Source Code (additions to `apps/speckit`)
 
 ```text
-# [REMOVE IF UNUSED] Option 1: Single project (DEFAULT)
+supabase/
+├── config.toml                                  # local stack (supabase init)
+└── migrations/20261201000000_p2_sync.sql        # tables, RLS, apply_mutation, pull_changes
 src/
-├── models/
-├── services/
-├── cli/
-└── lib/
-
+├── data/schema.ts                               # + migration v2
+├── sync/
+│   ├── types.ts                                 # MutationOp, MutationResult, RemoteChange, SyncError
+│   ├── gateway.ts                               # SyncGateway interface
+│   ├── fakeGateway.ts                           # in-memory implementation (tests + dev server)
+│   ├── supabaseGateway.ts                       # supabase-js implementation
+│   ├── store.ts                                 # sync_record / sync_conflict / sync_state SQL, status rules
+│   ├── apply.ts                                 # write a remote snapshot into P1 tables
+│   ├── engine.ts                                # syncOnce, resolve*, coalescing push, paged pull
+│   └── account.ts                               # claim device data, sign-out rules
+├── state/sync.tsx                               # SyncProvider: triggers (foreground, debounce, manual, retry)
+├── app/(tabs)/settings/account.tsx              # sign up / in, status, attention list, sign out
+└── ui/SyncBadge.tsx                             # the six-state label
 tests/
-├── contract/
-├── integration/
-└── unit/
-
-# [REMOVE IF UNUSED] Option 2: Web application (when "frontend" + "backend" detected)
-backend/
-├── src/
-│   ├── models/
-│   ├── services/
-│   └── api/
-└── tests/
-
-frontend/
-├── src/
-│   ├── components/
-│   ├── pages/
-│   └── services/
-└── tests/
-
-# [REMOVE IF UNUSED] Option 3: Mobile + API (when "iOS/Android" detected)
-api/
-└── [same as backend above]
-
-ios/ or android/
-└── [platform-specific structure: feature modules, UI flows, platform tests]
+├── cloud/pgliteHarness.ts  cloud/*.test.ts      # SQL in PGlite
+└── sync/*.test.ts                               # engine against FakeGateway and PGlite
+.env.example                                     # placeholders only
 ```
 
-**Structure Decision**: [Document the selected structure and reference the real
-directories captured above]
+**Structure Decision**: sync lives in `src/sync`, next to `src/data`. The repository stays the
+only writer of P1 tables during normal use. `sync/apply.ts` is the single other writer, and it
+runs only inside the engine's transactions.
 
 ## Complexity Tracking
 
-> **Fill ONLY if Constitution Check has violations that must be justified**
-
-| Violation | Why Needed | Simpler Alternative Rejected Because |
-|-----------|------------|-------------------------------------|
-| [e.g., 4th project] | [current need] | [why 3 projects insufficient] |
-| [e.g., Repository pattern] | [specific problem] | [why direct DB access insufficient] |
+None.

@@ -17,7 +17,7 @@ credentials expire or two phones disagree." Full prompt:
 ### Session 2026-12-01
 
 The team asked the agent to proceed with the recommended option for every question
-(prompt 17).
+(prompt 16).
 
 - Q: When no cloud project is configured in a build, what does the account screen do? → A: It
   says cloud sync is not configured and the app keeps working on the device. A development-only
