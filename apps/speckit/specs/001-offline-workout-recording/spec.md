@@ -8,6 +8,16 @@
 
 **Input**: User description: "P1 slice from the constitution: a lifter records a workout on their phone with no connection, either ad hoc or from a planned routine, and never loses a confirmed set." Full prompt: `docs/part3/prompts/03-spec-p1-workout-recording.md`.
 
+## Clarifications
+
+### Session 2026-11-30
+
+- Q: When a lifter starts a planned routine, what should each pending set row show pre-filled in its editable actual fields? → A: The routine's target; where the target has no load, the load from the last completed working set of that exercise.
+- Q: When accounts arrive in P2 and the lifter signs in for the first time, what happens to workouts already saved on the phone? → A: Everything saved without an account moves into the first account that signs in on this device, without asking; accounts that sign in later start with only their own data.
+- Q: If a lifter leaves a workout unfinished and reopens the app much later, what happens? → A: Always offer Resume, Finish now or Discard, however old it is; the workout keeps the date it started on.
+- Q: What default rest time does the countdown use when a routine exercise does not set one, and for ad hoc workouts? → A: 120 seconds, changeable in settings.
+- Q: Which range of values does RIR (reps in reserve) accept, for targets and recorded sets? → A: Whole numbers 0–5.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Log an ad hoc workout without a connection (Priority: P1)
@@ -50,7 +60,8 @@ app, reopen, resume, delete and undo one set, then finish and read the summary.
 8. **Given** a recorded set, **When** the lifter deletes it and confirms, **Then** it disappears,
    set numbers close the gap, and an Undo action restores it in place.
 9. **Given** a workout with recorded sets, **When** the app is force-closed and reopened,
-   **Then** the lifter is offered Resume or Discard, and Resume shows every confirmed set.
+   **Then** the lifter is offered Resume, Finish now or Discard, and Resume shows every confirmed
+   set.
 10. **Given** an unfinished workout, **When** the lifter chooses Discard and confirms, **Then**
     the workout and its sets are removed.
 11. **Given** a workout with at least one recorded set, **When** the lifter finishes, **Then**
@@ -110,7 +121,7 @@ rest 120 s; start it; record 11 reps with RIR 2 on row 1; skip row 4; finish and
 ### User Story 3 - Rest between sets (Priority: P3)
 
 After the lifter checks off a working set and another working set remains, a rest countdown
-starts automatically, using the exercise's rest time from the routine or the workout default.
+starts automatically, using the exercise's rest time from the routine or the default rest time (120 s).
 The lifter can pause, resume, add 30 seconds or skip it. Only one countdown runs at a time,
 and it keeps its correct remaining time if the app is closed and reopened.
 (TR-03; the Lock Screen countdown is TR-13 in P5)
@@ -201,8 +212,10 @@ text to 200 % and complete Story 1's flow.
 
 ### Edge Cases
 
-- Starting a workout while another is unfinished: the app offers Resume or Discard first; only
-  one workout can be in progress.
+- Starting a workout while another is unfinished: the app offers Resume, Finish now or Discard
+  first; only one workout can be in progress.
+- A workout started yesterday is reopened today: it is offered as unfinished and stays dated
+  yesterday; Finish now records its duration up to the last recorded set, not up to today.
 - The device runs out of storage or a save fails: the set is not shown as done, an error says it
   was not saved, and the typed values stay on the row for retry.
 - The device timezone changes between sessions: saved workout dates do not move.
@@ -235,11 +248,12 @@ text to 200 % and complete Story 1's flow.
 - **FR-004**: The fields of a set MUST match the exercise's logging type: weight and reps,
   reps only, or whole seconds (FW-03).
 - **FR-005**: The system MUST validate weight 0–999.9 in the entered unit, reps 1–999 whole
-  numbers, seconds at least 1 whole number, and optional actual RIR 0–10 whole numbers; invalid
+  numbers, seconds at least 1 whole number, and optional actual RIR 0–5 whole numbers; invalid
   values MUST NOT be recorded (FW-02, CONTRACTS domain validation).
 - **FR-006**: A new ad hoc row MUST be prefilled from the previous set in the entry, or else from
-  the latest completed working set of that exercise; prefills are suggestions until recorded
-  (FW-02, TR-02).
+  the latest completed working set of that exercise. A planned row MUST be prefilled from its
+  target (reps or seconds, load and unit); a target without a load takes the load from the latest
+  completed working set of that exercise. Prefills are suggestions until recorded (FW-02, TR-02).
 - **FR-007**: The entry MUST show the most recent previous performance of that exercise (date
   and sets) from the lifter's own finished workouts, or "No previous record" (FW-04).
 - **FR-008**: The lifter MUST be able to edit a recorded set with the same validation, and to
@@ -258,9 +272,15 @@ text to 200 % and complete Story 1's flow.
 - **FR-012**: A set MUST be shown as recorded only after it is durably saved on the device; a
   failed save MUST leave the values on the row and explain the failure (Constitution II).
 - **FR-013**: Every confirmed change MUST also be kept as a pending change ready to upload later,
-  even though this slice has no account or upload (Constitution II, prepares P2).
-- **FR-014**: After the app is closed, killed or the phone restarts, reopening MUST offer Resume
-  or Discard for an unfinished workout, and Resume MUST show every confirmed set (FW-07).
+  even though this slice has no account or upload (Constitution II, prepares P2). Records made
+  without an account MUST be storable so that the first account to sign in on the device can
+  take ownership of all of them and upload their pending changes; later accounts never receive
+  them.
+- **FR-014**: After the app is closed, killed or the phone restarts, reopening MUST offer Resume,
+  Finish now or Discard for an unfinished workout, however long ago it started; Resume MUST show
+  every confirmed set, and the workout keeps its original date. Never finish or discard
+  automatically (FW-07). Finish now follows FR-009 and FR-024, and its duration ends at the last
+  recorded set.
 - **FR-015**: Discarding an unfinished workout MUST require confirmation and remove it.
 - **FR-016**: The app MUST label the save state of the current workout as "Saved on this device"
   (Constitution II; other states appear when sync arrives in P2).
@@ -279,7 +299,7 @@ text to 200 % and complete Story 1's flow.
   1–60 characters unique ignoring case and spaces, and ordered exercises (FW-27, FW-28).
 - **FR-020**: Each routine exercise MUST have a set count of 1–20, a rep target (1–999) or time
   target (seconds ≥ 1) matching its type, and optionally a load with unit, a target RIR range
-  (min ≤ max, 0–10) and a rest time or "no automatic rest" (TR-01).
+  (min ≤ max, whole numbers 0–5) and a rest time or "no automatic rest" (TR-01).
 - **FR-021**: Starting a routine MUST create one pending row per planned set showing its target
   separately from actual values; the workout keeps a snapshot, so later routine edits or deletion
   do not change it (TR-01, FW-26).
@@ -296,8 +316,9 @@ text to 200 % and complete Story 1's flow.
 **Rest**
 
 - **FR-026**: After a working set is recorded and another working set remains, a rest countdown
-  MUST start from the exercise's rest time or the workout default, unless automatic rest is off
-  for that exercise (TR-03).
+  MUST start from the exercise's rest time or the default rest time, unless automatic rest is off
+  for that exercise (TR-03). The default is 120 seconds and the lifter can change it in settings
+  (15–600 seconds).
 - **FR-027**: Only one countdown MUST exist; it supports pause, resume, add 30 s and skip, keeps
   correct time across app restarts, and is cleared when its set is undone or the workout is
   finished or discarded (TR-03).
@@ -356,10 +377,11 @@ text to 200 % and complete Story 1's flow.
 ## Assumptions
 
 - This slice runs on one device with a local profile and no account; accounts and upload come in
-  P2, which will use the pending changes from FR-013.
-- The workout default rest time is 120 seconds and the "add time" step is 30 seconds; both are
-  reasonable defaults not fixed by the design.
-- RIR is a whole number from 0 to 10; the design defines RIR but not its bounds.
+  P2, which will use the pending changes from FR-013. Handing the local profile to the first
+  account is not a merge between accounts (Constitution II), because the local profile belongs
+  to no account.
+- The "add time" step is 30 seconds and the settable default rest range is 15–600 seconds;
+  neither is fixed by the design.
 - The set count per routine exercise is limited to 1–20 to keep routines readable; the design
   does not set a limit.
 - Custom exercises, archiving and changing a used exercise's type belong to P3. In P1 every

@@ -42,7 +42,7 @@ Feature slices follow constitution Principle VII (P1 → P5).
 
 | Slice | Spec | Prompt | Requirements | State |
 | --- | --- | --- | --- | --- |
-| P1 Offline workout recording | [`specs/001-offline-workout-recording/spec.md`](../../apps/speckit/specs/001-offline-workout-recording/spec.md) | [03](prompts/03-spec-p1-workout-recording.md) | FW-01–08, FW-10, FW-11, FW-25–31, TR-01–03, BL-06 | Generated, quality checklist passed; clarify next |
+| P1 Offline workout recording | [`specs/001-offline-workout-recording/spec.md`](../../apps/speckit/specs/001-offline-workout-recording/spec.md) | [03](prompts/03-spec-p1-workout-recording.md) | FW-01–08, FW-10, FW-11, FW-25–31, TR-01–03, BL-06 | Clarified (5 questions, [04](prompts/04-clarify-p1.md)); plan next |
 
 **P1, first generation.** The prompt listed each requirement ID with its meaning, the
 `CONTRACTS.md` validation limits, and what belongs to later slices. The spec has five
@@ -51,6 +51,13 @@ backdating; units and text size), 33 functional requirements each citing its sou
 measurable success criteria. Defaults the design did not fix (rest 120 s, RIR 0–10, 1–20 sets,
 undo window) are listed as assumptions for the clarify round. Writing it exposed a constitution
 gap: TR-04 and TR-05 (warm-up and mobility) are not assigned to any slice.
+
+**P1, clarify round.** `/speckit-clarify` asked five questions, the maximum, each with a
+recommended answer. We accepted four recommendations (planned rows prefill from the target;
+an old unfinished workout is always offered Resume, Finish now or Discard and keeps its date;
+default rest 120 s; RIR 0–5) and overrode one: device-only data moves into the first account
+that signs in, without asking. That override adds a storage requirement to P1 (FR-013) so P2
+can reassign ownership once.
 
 ## 4. Plans
 
