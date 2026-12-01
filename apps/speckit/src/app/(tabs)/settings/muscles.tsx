@@ -130,6 +130,7 @@ export default function MuscleMap() {
                 minHeight: MIN_TARGET,
                 flexDirection: 'row',
                 alignItems: 'center',
+                alignContent: 'center',
                 flexWrap: 'wrap',
                 gap: space.sm,
                 paddingHorizontal: space.md,

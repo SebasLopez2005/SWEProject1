@@ -41,7 +41,7 @@ export default function MonthlyReport() {
       key={label}
       accessible
       accessibilityLabel={`${label}: ${fmtNumber(cur[key])}${u ? ` ${u}` : ''}. Compared with ${prevName}: ${change(report!.compareCurrent[key], report!.comparePrevious[key], u)}`}
-      style={{ gap: 2, paddingVertical: space.xs, borderTopWidth: 1, borderTopColor: colors.separator }}
+      style={{ gap: 2, paddingVertical: space.xs, borderTopWidth: key === 'sessions' ? 0 : 1, borderTopColor: colors.separator }}
     >
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: space.sm }}>
         <AppText>{label}</AppText>
@@ -70,7 +70,7 @@ export default function MonthlyReport() {
         <>
           <AppText variant="secondary" color={colors.muted}>
             {report.inProgress
-              ? `In progress: ${report.days} ${report.days === 1 ? 'day' : 'days'} so far, compared with the first ${report.days} days of ${prevName}.`
+              ? `In progress: ${report.days} ${report.days === 1 ? 'day' : 'days'} so far, compared with the first ${report.days === 1 ? 'day' : `${report.days} days`} of ${prevName}.`
               : report.days < Number(new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate())
                 ? `Complete month. The comparison uses the first ${report.days} days of each month, the length of ${prevName}.`
                 : `Complete month, compared with ${prevName}.`}
