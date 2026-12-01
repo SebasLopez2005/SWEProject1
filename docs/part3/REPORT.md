@@ -85,7 +85,31 @@ the plan filled in.
 
 ## 5. Task samples
 
-To be completed.
+| Slice | Tasks | Prompt | Size |
+| --- | --- | --- | --- |
+| P1 | [`tasks.md`](../../apps/speckit/specs/001-offline-workout-recording/tasks.md) | [06](prompts/06-tasks-p1.md) | 77 tasks, 8 phases, 16 test-writing tasks, 40 parallel |
+
+**Sample from P1** (one per phase type):
+
+```text
+Setup        T005 [P]       Write the catalog builder in scripts/build-catalog.mjs per research R6:
+                            download the pinned revision, fail if SHA-256 differs, map logging type ...
+Foundational T014           Write migration v1 creating every table in data-model.md ... and a
+                            partial unique index for one active workout per owner (FR-002)
+Test first   T030 [P] [US1] Write a durability test: record 20 sets, close and reopen the database
+                            file, expect 20 done sets ...; inject 3 storage failures (SC-002)
+Story        T040 [US1]     Build the active workout screen ... subscribes to activeWorkout only and
+                            patches the changed row from the mutation result (FR-033)
+Story        T048 [US2]     Implement startFromRoutine (snapshot to entries and pending rows ...)
+Verification T043 [US1]     Run quickstart scenarios 2–4 on the iPhone 17 Pro simulator in
+                            airplane mode; save screenshots
+Polish       T073 [P]       Development-only generator of 30 finished workouts, gated behind __DEV__
+```
+
+**What we changed after generation.** The task skill defaults to no tests; our prompt and
+constitution v1.1.0 requested them, so every story starts with failing tests. A coverage check
+found 8 requirements that were only implied and 7 constrained fields without a task citing them;
+both were fixed, along with one wrong citation.
 
 ## 6. Research, data model and other artifacts
 
