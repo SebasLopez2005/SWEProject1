@@ -13,7 +13,8 @@ analyzed and built, one SpecKit cycle per slice:
 - **Tasks and tests:** 171 of 172 tasks are done (P1 77/78, P2 32/32, P3 25/25, P4 16/16,
   P5 21/21). 206 automated tests pass, including the cloud SQL run in Postgres (PGlite).
 - **App:** every slice was verified on the iPhone 17 Pro simulator, with screenshots in
-  [`evidence/`](evidence).
+  [`evidence/`](evidence). The final Release build runs without a development server
+  ([P5 evidence](evidence/p5/README.md)).
 - **Open items (§8):**
   - T078 needs a tester who has never used the app.
   - The live Supabase project needs the owner to create or restore it (cost and an external

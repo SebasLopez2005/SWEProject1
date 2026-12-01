@@ -45,3 +45,15 @@ Dec 1 2026.
 
 - The TR-05 mobility and stretching block.
 - The TR-13 Live Activity. The rest-end notification half of TR-13 is built.
+
+## Release build check (all slices)
+
+`npx expo run:ios --configuration Release --no-bundler` built and installed the app. It was
+relaunched with no Metro process running.
+
+- Profile shows every P4 and P5 entry. The Developer section and the development test server
+  are absent, as gated ("Cloud sync isn't set up in this build").
+- The muscle map read the live data: chest went from 25 to 27 after today's two working sets,
+  with the warm-up excluded.
+
+Screenshots: `14-release-muscle-map.png`, `15-release-profile.png`.
