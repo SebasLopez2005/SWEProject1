@@ -185,7 +185,15 @@ ALTER TABLE profile ADD COLUMN account_email TEXT;
 CREATE INDEX outbox_aggregate ON outbox (owner_id, aggregate_type, aggregate_id, local_seq);
 `;
 
-const MIGRATIONS: readonly string[] = [V1, V2];
+// v3 — removes rows orphaned while foreign keys were off inside transactions on the device
+// (expoDriver fix above). Node tests always had foreign keys on, which is why tests missed it.
+const V3 = `
+DELETE FROM set_row WHERE entry_id NOT IN (SELECT id FROM entry);
+DELETE FROM entry WHERE workout_id NOT IN (SELECT id FROM workout);
+DELETE FROM routine_item WHERE routine_id NOT IN (SELECT id FROM routine);
+`;
+
+const MIGRATIONS: readonly string[] = [V1, V2, V3];
 
 export async function migrate(driver: SqlDriver): Promise<void> {
   const row = await driver.get<{ user_version: number }>('PRAGMA user_version');

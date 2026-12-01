@@ -17,16 +17,16 @@ const TEST_SERVER_KEY = 'dev.testServer';
 const RETRY_STEPS_MS = [5_000, 15_000, 60_000];
 const DEBOUNCE_MS = 2_000;
 
-// Module-level so the test server keeps its data while the JS bundle lives.
-let devServer: FakeServer | null = null;
-let devGateway: FakeGateway | null = null;
+// Kept on globalThis (development only) so the test server survives fast refresh; it is still
+// lost when the app reloads, as the Account screen says.
+const devStore = globalThis as { __fitnessDevServer?: FakeServer; __fitnessDevGateway?: FakeGateway };
 let supabase: SupabaseGateway | null = null;
 
 function pickGateway(testServer: boolean): SyncGateway | null {
   if (__DEV__ && testServer) {
-    devServer ??= new FakeServer();
-    devGateway ??= new FakeGateway(devServer);
-    return devGateway;
+    devStore.__fitnessDevServer ??= new FakeServer();
+    devStore.__fitnessDevGateway ??= new FakeGateway(devStore.__fitnessDevServer);
+    return devStore.__fitnessDevGateway;
   }
   const cfg = supabaseConfig();
   if (cfg) {
@@ -53,7 +53,7 @@ export type SyncView = {
   keepCloud: (type: SyncAggregateType, id: string) => Promise<void>;
   keepPhone: (type: SyncAggregateType, id: string) => Promise<void>;
   setTestServer: (on: boolean) => void;
-  dev: { expireSession: () => void; changeOnAnotherPhone: () => Promise<string> } | null;
+  dev: { expireSession: () => void; setOffline: (on: boolean) => void; offline: () => boolean; changeOnAnotherPhone: () => Promise<string> } | null;
 };
 
 const SyncContext = createContext<SyncView | null>(null);
@@ -214,11 +214,15 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const dev = useMemo(() => {
-    if (!__DEV__ || !testServer || !devGateway || !devServer) return null;
-    const g = devGateway;
-    const server = devServer;
+    if (!__DEV__ || !testServer || !devStore.__fitnessDevGateway || !devStore.__fitnessDevServer) return null;
+    const g = devStore.__fitnessDevGateway;
+    const server = devStore.__fitnessDevServer;
     return {
       expireSession: () => g.expireSession(),
+      setOffline: (on: boolean) => {
+        g.offline = on;
+      },
+      offline: () => g.offline,
       /** Edits the newest routine (or workout) in the cloud as another phone would. */
       changeOnAnotherPhone: async () => {
         const owner = repo.ownerId;

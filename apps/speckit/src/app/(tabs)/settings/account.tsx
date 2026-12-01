@@ -76,23 +76,26 @@ export default function Account() {
   const [errors, setErrors] = useState<{ email?: string; password?: string; form?: string }>({});
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [offline, setOffline] = useState(() => sync.dev?.offline() ?? false);
 
   const signedIn = sync.profile.ownerKind === 'account';
   const live = signedIn && sync.user?.userId === sync.profile.ownerId;
 
-  const submit = async () => {
+  const submit = async (forceMode?: 'signup' | 'signin') => {
+    const useMode = forceMode ?? mode;
+    const address = (email || (signedIn ? (sync.profile.email ?? '') : '')).trim();
     const e: typeof errors = {};
-    if (!EMAIL.test(email.trim())) e.email = 'Enter an email like name@example.com.';
+    if (!EMAIL.test(address)) e.email = 'Enter an email like name@example.com.';
     if (password.length < 8) e.password = 'Use at least 8 characters.';
     setErrors(e);
     if (e.email || e.password) return;
     setBusy(true);
     try {
-      if (mode === 'signup') {
-        const r = await sync.signUp(email, password);
+      if (useMode === 'signup') {
+        const r = await sync.signUp(address, password);
         setNotice(r === 'confirm_email' ? 'Check your email to confirm the account, then sign in.' : 'Account created. Everything on this phone is now yours and is uploading.');
       } else {
-        await sync.signIn(email, password);
+        await sync.signIn(address, password);
         setNotice('Signed in.');
       }
       setPassword('');
@@ -174,11 +177,7 @@ export default function Account() {
                 <Button
                   title={busy ? 'Signing in…' : 'Sign in'}
                   disabled={busy}
-                  onPress={() => {
-                    if (!email && sync.profile.email) setEmail(sync.profile.email);
-                    setMode('signin');
-                    void submit();
-                  }}
+                  onPress={() => void submit('signin')}
                 />
               </Card>
             </>
@@ -243,8 +242,8 @@ export default function Account() {
               Everything already on this phone moves into the account and uploads. The first sign-in needs a connection; after that,
               logging works offline as before.
             </AppText>
-            <Field value={email} onChangeText={setEmail} placeholder="Email" label="Email" error={errors.email} />
-            <Field value={password} onChangeText={setPassword} placeholder="Password (8+ characters)" secure label="Password" error={errors.password} />
+            <Field value={email} onChangeText={(t) => { setEmail(t); setErrors((e) => ({ ...e, email: undefined })); }} placeholder="Email" label="Email" error={errors.email} />
+            <Field value={password} onChangeText={(t) => { setPassword(t); setErrors((e) => ({ ...e, password: undefined })); }} placeholder="Password (8+ characters)" secure label="Password" error={errors.password} />
             <Button title={busy ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Sign in'} disabled={busy} onPress={() => void submit()} />
           </Card>
         </>
@@ -268,6 +267,19 @@ export default function Account() {
             </AppText>
             {sync.dev ? (
               <View style={{ gap: space.sm }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: MIN_TARGET }}>
+                  <AppText style={{ flex: 1 }}>Simulate no connection</AppText>
+                  <Switch
+                    value={offline}
+                    onValueChange={(on) => {
+                      sync.dev?.setOffline(on);
+                      setOffline(on);
+                      if (!on) void sync.syncNow();
+                    }}
+                    trackColor={{ true: colors.accent, false: colors.surfacePressed }}
+                    accessibilityLabel="Simulate no connection to the test server"
+                  />
+                </View>
                 <Button title="Change on another phone" variant="secondary" onPress={() => void sync.dev?.changeOnAnotherPhone().then(setNotice)} />
                 <Button
                   title="Expire session"

@@ -36,9 +36,11 @@ export class FakeServer {
   private idSeq = 0;
   now: () => number = () => Date.now();
 
+  /** Random v4-shaped ids, so a reset server never reissues an id a phone already holds data for. */
   newUserId(): string {
     this.idSeq += 1;
-    return `00000000-0000-4000-8000-${String(this.idSeq).padStart(12, '0')}`;
+    const hex = (n: number) => Array.from({ length: n }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+    return `${hex(8)}-${hex(4)}-4${hex(3)}-8${hex(3)}-${hex(12)}`;
   }
 
   key(owner: string, type: string, id: string) {

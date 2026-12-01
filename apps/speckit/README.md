@@ -58,6 +58,37 @@ To run offline, use a release build. A development build cannot run without Metr
 LANG=en_US.UTF-8 npx expo run:ios --device "iPhone 17 Pro" --configuration Release
 ```
 
+## Accounts and cloud sync (P2)
+
+Sync is optional. Without configuration, the app works fully on the phone, and Settings →
+Account says cloud sync isn't set up. There are three ways to give it a backend:
+
+1. **A Supabase project, created by the owner.**
+   - Apply `supabase/migrations/20261201000000_p2_sync.sql`, with `npx supabase db push` or the
+     SQL editor.
+   - Copy `.env.example` to `.env` and fill in `EXPO_PUBLIC_SUPABASE_URL` and
+     `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+   - Rebuild.
+2. **The local Supabase stack, using Docker and no cloud.**
+   - Run `npx supabase start -x studio,imgproxy,storage-api,edge-runtime,logflare,vector,supavisor,realtime,postgres-meta,mailpit`.
+     It applies the migration and prints a local API URL and publishable key.
+   - Put those in `.env` and rebuild. The simulator reaches `127.0.0.1` on the Mac.
+3. **The development test server.** In a development build, open Settings → Account →
+   Developer → **Use in-memory test server**. It is lost on reload. It also has "Change on
+   another phone" and "Expire session" buttons for demonstrating conflicts and sign-in
+   recovery. Release builds do not include it.
+
+**Security** (FR-218, FR-219):
+
+- Only the public URL and the publishable key are read by the app. `.env` is git-ignored.
+  Never put a service-role or secret key in it.
+- The cloud denies by default. RLS lets each user read only their own rows, direct writes are
+  revoked, and every write goes through `apply_mutation`, which checks `auth.uid()`, revisions,
+  receipts and dates.
+
+Cloud SQL is tested without any backend: `npm test` runs the migration in PGlite (Postgres in
+WASM) as two users.
+
 ## Validating P1
 
 Follow [quickstart.md](specs/001-offline-workout-recording/quickstart.md). It covers the

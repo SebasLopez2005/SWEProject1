@@ -79,7 +79,7 @@ specs/002-account-sync/
 
 ```text
 supabase/
-├── config.toml                                  # local stack (supabase init)
+├── config.jsonc                                 # local stack (supabase init; CLI 3.4 writes .jsonc)
 └── migrations/20261201000000_p2_sync.sql        # tables, RLS, apply_mutation, pull_changes
 src/
 ├── data/schema.ts                               # + migration v2

@@ -144,3 +144,16 @@ These numbers continue P1's (R1–R13), so references stay unique across the pro
   runs real Auth on the Mac with no cloud and no cost. It is used when Docker is available. PGlite
   remains the always-available path for CI and tests.
 - **Alternatives rejected:** a mocked RPC only (it would leave the SQL untested).
+
+## R23. Device transactions and foreign keys (added during T127)
+
+- **Finding:** expo-sqlite's `withExclusiveTransactionAsync` runs each transaction on a new
+  connection. `PRAGMA foreign_keys` is per connection and is ignored inside a transaction, so
+  cascades never ran in device transactions. That was true since P1, and orphan entries were
+  found on the simulator.
+- **Decision:** the expo driver opens the transaction connection itself, sets
+  `foreign_keys = ON` and `busy_timeout = 5000`, then runs `BEGIN IMMEDIATE`. SQLite migration v3
+  removes existing orphans.
+- **Why tests missed it:** the `node:sqlite` driver uses one connection with foreign keys on. The
+  device-only behaviour is recorded here, and Constitution VI's rule to verify on the simulator is
+  what caught it.
