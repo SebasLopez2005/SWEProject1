@@ -251,12 +251,77 @@ CREATE UNIQUE INDEX outbox_seq ON outbox (owner_id, local_seq);
 CREATE INDEX outbox_aggregate ON outbox (owner_id, aggregate_type, aggregate_id, local_seq);
 `;
 
-const MIGRATIONS: readonly string[] = [V1, V2, V3, V4, V5];
+// v6 — P5 (specs/005-goals-export/data-model.md): goals, bodyweight, settings for the
+// bodyweight target, reminders and the rest alert, device-only notification ids, and set_row
+// rebuilt so phase may be 'warmup' (TR-04, research R43). Nothing references set_row.
+const V6 = `
+CREATE TABLE goal (
+  id TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL,
+  exercise_id TEXT NOT NULL REFERENCES exercise (id),
+  target_load_tenths INTEGER NOT NULL CHECK (target_load_tenths BETWEEN 1 AND 9999),
+  target_unit TEXT NOT NULL CHECK (target_unit IN ('kg', 'lb')),
+  min_reps INTEGER NOT NULL CHECK (min_reps BETWEEN 1 AND 999),
+  deadline TEXT CHECK (deadline IS NULL OR deadline GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  created_at INTEGER NOT NULL,
+  revision INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX goal_owner ON goal (owner_id, created_at);
 
-export async function migrate(driver: SqlDriver): Promise<void> {
+CREATE TABLE bodyweight (
+  id TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL,
+  reading_date TEXT NOT NULL CHECK (reading_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  load_tenths INTEGER NOT NULL CHECK (load_tenths BETWEEN 1 AND 9999),
+  unit TEXT NOT NULL CHECK (unit IN ('kg', 'lb')),
+  created_at INTEGER NOT NULL,
+  revision INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX bodyweight_owner ON bodyweight (owner_id, reading_date);
+
+ALTER TABLE settings ADD COLUMN bw_target_tenths INTEGER CHECK (bw_target_tenths IS NULL OR bw_target_tenths BETWEEN 1 AND 9999);
+ALTER TABLE settings ADD COLUMN bw_target_unit TEXT CHECK (bw_target_unit IS NULL OR bw_target_unit IN ('kg', 'lb'));
+ALTER TABLE settings ADD COLUMN bw_target_date TEXT;
+ALTER TABLE settings ADD COLUMN reminders_enabled INTEGER NOT NULL DEFAULT 0 CHECK (reminders_enabled IN (0, 1));
+ALTER TABLE settings ADD COLUMN reminder_days TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE settings ADD COLUMN reminder_time TEXT NOT NULL DEFAULT '18:00';
+ALTER TABLE settings ADD COLUMN rest_alert INTEGER NOT NULL DEFAULT 0 CHECK (rest_alert IN (0, 1));
+ALTER TABLE device_state ADD COLUMN notification_ids TEXT NOT NULL DEFAULT '{}';
+
+CREATE TABLE set_row_v6 (
+  id TEXT PRIMARY KEY,
+  entry_id TEXT NOT NULL REFERENCES entry (id) ON DELETE CASCADE,
+  position INTEGER NOT NULL CHECK (position >= 1),
+  phase TEXT NOT NULL DEFAULT 'working' CHECK (phase IN ('warmup', 'working')),
+  state TEXT NOT NULL CHECK (state IN ('pending', 'done', 'skipped')),
+  target_reps INTEGER CHECK (target_reps IS NULL OR target_reps BETWEEN 1 AND 999),
+  target_seconds INTEGER CHECK (target_seconds IS NULL OR target_seconds >= 1),
+  target_load_tenths INTEGER CHECK (target_load_tenths IS NULL OR target_load_tenths BETWEEN 0 AND 9999),
+  target_unit TEXT CHECK (target_unit IS NULL OR target_unit IN ('kg', 'lb')),
+  target_rir_min INTEGER CHECK (target_rir_min IS NULL OR target_rir_min BETWEEN 0 AND 5),
+  target_rir_max INTEGER CHECK (target_rir_max IS NULL OR target_rir_max BETWEEN 0 AND 5),
+  actual_load_tenths INTEGER CHECK (actual_load_tenths IS NULL OR actual_load_tenths BETWEEN 0 AND 9999),
+  actual_unit TEXT CHECK (actual_unit IS NULL OR actual_unit IN ('kg', 'lb')),
+  actual_reps INTEGER CHECK (actual_reps IS NULL OR actual_reps BETWEEN 1 AND 999),
+  actual_seconds INTEGER CHECK (actual_seconds IS NULL OR actual_seconds >= 1),
+  actual_rir INTEGER CHECK (actual_rir IS NULL OR actual_rir BETWEEN 0 AND 5),
+  completed_at INTEGER,
+  CHECK (target_rir_min IS NULL OR target_rir_max IS NULL OR target_rir_min <= target_rir_max)
+);
+INSERT INTO set_row_v6 SELECT id, entry_id, position, phase, state, target_reps, target_seconds, target_load_tenths, target_unit,
+  target_rir_min, target_rir_max, actual_load_tenths, actual_unit, actual_reps, actual_seconds, actual_rir, completed_at FROM set_row;
+DROP TABLE set_row;
+ALTER TABLE set_row_v6 RENAME TO set_row;
+CREATE INDEX set_entry ON set_row (entry_id, position);
+`;
+
+const MIGRATIONS: readonly string[] = [V1, V2, V3, V4, V5, V6];
+
+/** Runs pending migrations; `upTo` stops early (tests build older database states with it). */
+export async function migrate(driver: SqlDriver, upTo: number = MIGRATIONS.length): Promise<void> {
   const row = await driver.get<{ user_version: number }>('PRAGMA user_version');
   const current = row?.user_version ?? 0;
-  for (let v = current; v < MIGRATIONS.length; v++) {
+  for (let v = current; v < upTo; v++) {
     await driver.transaction(async (tx) => {
       await tx.exec(MIGRATIONS[v]);
       await tx.exec(`PRAGMA user_version = ${v + 1}`);

@@ -4,6 +4,8 @@
 // methods to this class.
 import type { ChangeScope } from '../state/changes';
 import { isFutureDate, isValidDateString, todayLocal } from '../domain/dates';
+import { buildExport, type ExportChoice, type ExportFile } from './exportData';
+import { evaluateGoal, type GoalStatus } from '../domain/goals';
 import { prefillAdHoc, type Prefill } from '../domain/prefill';
 import { addTime, pauseRest, resumeRest, startRest, type RestState } from '../domain/rest';
 import { normalizeName, validateActual, validateDefaultRest, validateRoutineItem, validateRoutineName } from '../domain/validation';
@@ -26,6 +28,7 @@ import {
 
 import { loadRoutines, routinePayload, type RoutineItemInput, type RoutineView } from './routines';
 import { earliestFinishedDate, loadProgressWorkouts } from './progress';
+import { goalPayload, goalSets, listBodyweight, listGoals, settingsPayloadFromRow, type BodyweightReading, type Goal, type SettingsRowFull } from './p5';
 import type { PWorkout } from '../domain/progress';
 import { exerciseHistory, listHistory, type ExerciseSession, type HistoryCursor, type HistoryFilters, type HistoryRow } from './history';
 
@@ -69,7 +72,6 @@ export type RepositoryDeps = {
 
 const TEXT_SCALES: readonly TextScale[] = [100, 125, 150, 175, 200];
 
-type SettingsRow = { unit: Unit | null; show_equivalent: number; text_scale: number; default_rest_s: number; body_figure: 'male' | 'female' };
 
 export class Repository {
   private constructor(
@@ -106,18 +108,13 @@ export class Repository {
   }
 
   async getSettings(): Promise<Settings> {
-    const r = await this.db.get<SettingsRow>('SELECT * FROM settings WHERE owner_id = ?', [this.ownerId]);
+    const r = await this.db.get<SettingsRowFull>('SELECT * FROM settings WHERE owner_id = ?', [this.ownerId]);
     if (!r) throw new RepositoryError('NOT_FOUND', 'Settings missing.');
-    return {
-      unit: r.unit,
-      showEquivalent: r.show_equivalent === 1,
-      textScale: r.text_scale as TextScale,
-      defaultRestSeconds: r.default_rest_s,
-      bodyFigure: r.body_figure ?? 'male',
-    };
+    const p = settingsPayloadFromRow(r);
+    return { ...p, textScale: p.textScale as TextScale, bodyweightTarget: p.bodyweightTarget ? { ...p.bodyweightTarget, date: p.bodyweightTarget.date ?? null } : null };
   }
 
-  /** FR-026, FR-028, FR-030, FR-032. The unit must be chosen before other settings change. */
+  /** FR-026, FR-028, FR-030, FR-032; P5 FR-504, FR-509, FR-510. The unit must be chosen first. */
   async updateSettings(patch: Partial<Settings>): Promise<Settings> {
     const next = { ...(await this.getSettings()), ...patch };
     if (!next.unit) throw new RepositoryError('VALIDATION', 'Choose kg or lb first.', 'unit');
@@ -128,27 +125,129 @@ export class Repository {
     if (next.bodyFigure !== 'male' && next.bodyFigure !== 'female') throw new RepositoryError('VALIDATION', 'Choose male or female.', 'bodyFigure');
     const rest = validateDefaultRest(next.defaultRestSeconds);
     if (!rest.ok) throw new RepositoryError('VALIDATION', rest.message, rest.field);
+    const t = next.bodyweightTarget;
+    if (t && (!Number.isInteger(t.loadTenths) || t.loadTenths < 1 || t.loadTenths > 9999 || (t.unit !== 'kg' && t.unit !== 'lb'))) {
+      throw new RepositoryError('VALIDATION', 'Target weight must be between 0.1 and 999.9.', 'bodyweightTarget');
+    }
+    if (t?.date && !isValidDateString(t.date)) throw new RepositoryError('VALIDATION', 'Choose a valid target date.', 'bodyweightTarget');
+    const rem = next.reminders;
+    if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(rem.time)) throw new RepositoryError('VALIDATION', 'Choose a time of day.', 'reminders');
+    const days = [...new Set(rem.weekdays)].filter((d) => Number.isInteger(d) && d >= 1 && d <= 7).sort((a, b) => a - b);
 
     await this.mutate(['settings'], async (tx) => {
       await tx.run(
-        'UPDATE settings SET unit = ?, show_equivalent = ?, text_scale = ?, default_rest_s = ?, body_figure = ? WHERE owner_id = ?',
-        [next.unit, next.showEquivalent ? 1 : 0, next.textScale, next.defaultRestSeconds, next.bodyFigure, this.ownerId],
+        `UPDATE settings SET unit = ?, show_equivalent = ?, text_scale = ?, default_rest_s = ?, body_figure = ?, bw_target_tenths = ?, bw_target_unit = ?,
+           bw_target_date = ?, reminders_enabled = ?, reminder_days = ?, reminder_time = ?, rest_alert = ? WHERE owner_id = ?`,
+        [
+          next.unit, next.showEquivalent ? 1 : 0, next.textScale, next.defaultRestSeconds, next.bodyFigure, t?.loadTenths ?? null, t?.unit ?? null,
+          t?.date ?? null, rem.enabled ? 1 : 0, JSON.stringify(days), rem.time, next.restAlert ? 1 : 0, this.ownerId,
+        ],
       );
+      const row = await tx.get<SettingsRowFull>('SELECT * FROM settings WHERE owner_id = ?', [this.ownerId]);
       await appendOperation(tx, this.deps, {
         ownerId: this.ownerId,
         aggregateType: 'settings',
         aggregateId: this.ownerId,
         baseRevision: 0,
-        payload: {
-          unit: next.unit,
-          showEquivalent: next.showEquivalent,
-          textScale: next.textScale,
-          defaultRestSeconds: next.defaultRestSeconds,
-          bodyFigure: next.bodyFigure,
-        },
+        payload: settingsPayloadFromRow(row!),
       });
     });
-    return next;
+    return { ...next, reminders: { ...rem, weekdays: days } };
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // P5 goals (TR-09) and bodyweight (TR-11). Each write is one transaction plus an outbox row.
+
+  listGoals(): Promise<Goal[]> {
+    return listGoals(this.db, this.ownerId);
+  }
+
+  /** FR-506–FR-508: CSV file contents for the chosen period and files (written and shared by the screen). */
+  buildExport(choice: ExportChoice, display: Unit, today: string): Promise<ExportFile[]> {
+    return buildExport(this.db, this.ownerId, choice, display, today);
+  }
+
+  /** FR-502: every goal with its best qualifying set and progress, recomputed on each read. */
+  async goalProgress(): Promise<(Goal & { status: GoalStatus })[]> {
+    const today = todayLocal(new Date(this.deps.now()));
+    const goals = await listGoals(this.db, this.ownerId);
+    return Promise.all(goals.map(async (g) => ({ ...g, status: evaluateGoal(g, await goalSets(this.db, this.ownerId, g.exerciseId), today) })));
+  }
+
+  async saveGoal(input: { id?: string; exerciseId: string; targetLoadTenths: number; targetUnit: Unit; minReps: number; deadline: string | null }): Promise<string> {
+    const ex = await this.db.get<{ logging_type: LoggingType }>('SELECT logging_type FROM exercise WHERE id = ? AND (custom = 0 OR owner_id = ?)', [input.exerciseId, this.ownerId]);
+    if (!ex) throw new RepositoryError('NOT_FOUND', 'Choose an exercise.', 'exerciseId');
+    if (ex.logging_type !== 'weight_reps') throw new RepositoryError('VALIDATION', 'Goals are for weighted exercises.', 'exerciseId');
+    if (!Number.isInteger(input.targetLoadTenths) || input.targetLoadTenths < 1 || input.targetLoadTenths > 9999) {
+      throw new RepositoryError('VALIDATION', 'Target load must be between 0.1 and 999.9.', 'targetLoadTenths');
+    }
+    if (input.targetUnit !== 'kg' && input.targetUnit !== 'lb') throw new RepositoryError('VALIDATION', 'Choose kg or lb.', 'targetUnit');
+    if (!Number.isInteger(input.minReps) || input.minReps < 1 || input.minReps > 999) throw new RepositoryError('VALIDATION', 'Reps must be between 1 and 999.', 'minReps');
+    if (input.deadline && !isValidDateString(input.deadline)) throw new RepositoryError('VALIDATION', 'Choose a valid deadline.', 'deadline');
+    const id = input.id ?? this.deps.uuid();
+    await this.mutate(['goals'], async (tx) => {
+      const cur = input.id ? await tx.get<{ revision: number }>('SELECT revision FROM goal WHERE id = ? AND owner_id = ?', [id, this.ownerId]) : null;
+      if (input.id && !cur) throw new RepositoryError('NOT_FOUND', 'Goal not found.');
+      if (cur) {
+        await tx.run('UPDATE goal SET exercise_id = ?, target_load_tenths = ?, target_unit = ?, min_reps = ?, deadline = ? WHERE id = ?', [
+          input.exerciseId, input.targetLoadTenths, input.targetUnit, input.minReps, input.deadline, id,
+        ]);
+      } else {
+        await tx.run('INSERT INTO goal (id, owner_id, exercise_id, target_load_tenths, target_unit, min_reps, deadline, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [
+          id, this.ownerId, input.exerciseId, input.targetLoadTenths, input.targetUnit, input.minReps, input.deadline, this.deps.now(),
+        ]);
+      }
+      await appendOperation(tx, this.deps, {
+        ownerId: this.ownerId, aggregateType: 'goal', aggregateId: id, baseRevision: cur?.revision ?? 0,
+        payload: goalPayload({ exercise_id: input.exerciseId, target_load_tenths: input.targetLoadTenths, target_unit: input.targetUnit, min_reps: input.minReps, deadline: input.deadline }),
+      });
+    });
+    return id;
+  }
+
+  async deleteGoal(id: string): Promise<void> {
+    await this.mutate(['goals'], async (tx) => {
+      const cur = await tx.get<{ revision: number }>('SELECT revision FROM goal WHERE id = ? AND owner_id = ?', [id, this.ownerId]);
+      if (!cur) return;
+      await tx.run('DELETE FROM goal WHERE id = ?', [id]);
+      await appendOperation(tx, this.deps, { ownerId: this.ownerId, aggregateType: 'goal', aggregateId: id, baseRevision: cur.revision, payload: { deleted: true } });
+    });
+  }
+
+  listBodyweight(): Promise<BodyweightReading[]> {
+    return listBodyweight(this.db, this.ownerId);
+  }
+
+  async saveBodyweight(input: { id?: string; date: string; loadTenths: number; unit: Unit }): Promise<string> {
+    if (!isValidDateString(input.date)) throw new RepositoryError('VALIDATION', 'Choose a valid date.', 'date');
+    if (isFutureDate(input.date, todayLocal(new Date(this.deps.now())))) throw new RepositoryError('VALIDATION', 'Readings cannot be in the future.', 'date');
+    if (!Number.isInteger(input.loadTenths) || input.loadTenths < 1 || input.loadTenths > 9999) throw new RepositoryError('VALIDATION', 'Weight must be between 0.1 and 999.9.', 'loadTenths');
+    if (input.unit !== 'kg' && input.unit !== 'lb') throw new RepositoryError('VALIDATION', 'Choose kg or lb.', 'unit');
+    const id = input.id ?? this.deps.uuid();
+    await this.mutate(['bodyweight'], async (tx) => {
+      const cur = input.id ? await tx.get<{ revision: number }>('SELECT revision FROM bodyweight WHERE id = ? AND owner_id = ?', [id, this.ownerId]) : null;
+      if (input.id && !cur) throw new RepositoryError('NOT_FOUND', 'Reading not found.');
+      if (cur) await tx.run('UPDATE bodyweight SET reading_date = ?, load_tenths = ?, unit = ? WHERE id = ?', [input.date, input.loadTenths, input.unit, id]);
+      else {
+        await tx.run('INSERT INTO bodyweight (id, owner_id, reading_date, load_tenths, unit, created_at) VALUES (?, ?, ?, ?, ?, ?)', [
+          id, this.ownerId, input.date, input.loadTenths, input.unit, this.deps.now(),
+        ]);
+      }
+      await appendOperation(tx, this.deps, {
+        ownerId: this.ownerId, aggregateType: 'bodyweight', aggregateId: id, baseRevision: cur?.revision ?? 0,
+        payload: { date: input.date, loadTenths: input.loadTenths, unit: input.unit },
+      });
+    });
+    return id;
+  }
+
+  async deleteBodyweight(id: string): Promise<void> {
+    await this.mutate(['bodyweight'], async (tx) => {
+      const cur = await tx.get<{ revision: number }>('SELECT revision FROM bodyweight WHERE id = ? AND owner_id = ?', [id, this.ownerId]);
+      if (!cur) return;
+      await tx.run('DELETE FROM bodyweight WHERE id = ?', [id]);
+      await appendOperation(tx, this.deps, { ownerId: this.ownerId, aggregateType: 'bodyweight', aggregateId: id, baseRevision: cur.revision, payload: { deleted: true } });
+    });
   }
 
   /** Pending changes waiting for the P2 uploader, oldest first. */
@@ -211,7 +310,7 @@ export class Repository {
   private async assertKeepsADoneSet(db: SqlDriver, workoutId: string, removing: { setId?: string; entryId?: string }) {
     const r = await db.get<{ n: number }>(
       `SELECT COUNT(*) AS n FROM set_row s JOIN entry e ON e.id = s.entry_id
-        WHERE e.workout_id = ? AND s.state = 'done' AND s.id IS NOT ? AND e.id IS NOT ?`,
+        WHERE e.workout_id = ? AND s.state = 'done' AND s.phase = 'working' AND s.id IS NOT ? AND e.id IS NOT ?`,
       [workoutId, removing.setId ?? null, removing.entryId ?? null],
     );
     if ((r?.n ?? 0) === 0) {
@@ -282,6 +381,19 @@ export class Repository {
     });
   }
 
+  /** P5 FR-512, TR-04: adds a pending warm-up row before the entry's working rows. */
+  async addWarmupSet(entryId: string): Promise<WorkoutView> {
+    const ctx = await this.entryContext(this.db, entryId);
+    return this.mutate(this.scopesFor(ctx.state, []), async (tx) => {
+      const last = await tx.get<{ p: number | null }>("SELECT MAX(position) AS p FROM set_row WHERE entry_id = ? AND phase = 'warmup'", [entryId]);
+      const at = (last?.p ?? 0) + 1;
+      await tx.run('UPDATE set_row SET position = position + 1 WHERE entry_id = ? AND position >= ?', [entryId, at]);
+      await tx.run("INSERT INTO set_row (id, entry_id, position, phase, state) VALUES (?, ?, ?, 'warmup', 'pending')", [this.deps.uuid(), entryId, at]);
+      await this.clearUndoIn(tx);
+      return this.queueWorkout(tx, ctx.workout_id);
+    });
+  }
+
   /**
    * Records a set (FR-003–FR-005, FR-012). `setId` null appends a new done row; otherwise a
    * pending row becomes done.
@@ -292,6 +404,8 @@ export class Repository {
     const now = this.deps.now();
     const finished = ctx.state !== 'active';
     return this.mutate(this.scopesFor(ctx.state, ['rest']), async (tx) => {
+      // P5 FR-512: a warm-up row is recorded like any set but never starts rest.
+      const warmup = setId ? (await tx.get<{ phase: string }>('SELECT phase FROM set_row WHERE id = ?', [setId]))?.phase === 'warmup' : false;
       if (setId) {
         const r = await tx.run(
           `UPDATE set_row SET state = 'done', actual_load_tenths = ?, actual_unit = ?, actual_reps = ?, actual_seconds = ?,
@@ -313,7 +427,7 @@ export class Repository {
       await tx.run('UPDATE workout SET last_set_at = ? WHERE id = ?', [now, ctx.workout_id]);
       await this.clearUndoIn(tx);
       const view = await this.queueWorkout(tx, ctx.workout_id);
-      await this.startRestAfter(tx, view, entryId, now);
+      if (!warmup) await this.startRestAfter(tx, view, entryId, now);
       return view;
     });
   }
@@ -325,9 +439,9 @@ export class Repository {
    */
   private async startRestAfter(tx: SqlDriver, w: WorkoutView, entryId: string, now: number) {
     const entry = w.entries.find((e) => e.id === entryId);
-    const recorded = entry?.sets.filter((s) => s.state === 'done').sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0))[0];
+    const recorded = entry?.sets.filter((s) => s.state === 'done' && s.phase === 'working').sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0))[0];
     const planned = w.entries.some((e) => e.planned);
-    const anotherRemains = planned ? w.entries.some((e) => e.sets.some((s) => s.state === 'pending')) : true;
+    const anotherRemains = planned ? w.entries.some((e) => e.sets.some((s) => s.state === 'pending' && s.phase === 'working')) : true;
     let seconds: number | null = null;
     if (entry && recorded && anotherRemains && entry.restMode !== 'off') {
       seconds = entry.restMode === 'custom' && entry.restSeconds ? entry.restSeconds : (await this.getSettingsIn(tx)).defaultRestSeconds;
@@ -478,8 +592,9 @@ export class Repository {
   ): Promise<{ workout: WorkoutView; droppedEntries: string[]; skippedCount: number }> {
     const w = await this.requireWorkout(this.db, workoutId);
     if (w.state !== 'active') throw new RepositoryError('VALIDATION', 'This workout is already finished.', 'workout');
-    const done = w.entries.reduce((n, e) => n + e.sets.filter((s) => s.state === 'done').length, 0);
-    if (done === 0) throw new RepositoryError('NOTHING_RECORDED', 'Record at least one set, or discard the workout.');
+    // P5: warm-ups alone do not make a workout (a finished workout keeps a working set, R43).
+    const done = w.entries.reduce((n, e) => n + e.sets.filter((s) => s.state === 'done' && s.phase === 'working').length, 0);
+    if (done === 0) throw new RepositoryError('NOTHING_RECORDED', 'Record at least one working set, or discard the workout.');
     const pending = w.entries.reduce((n, e) => n + e.sets.filter((s) => s.state === 'pending').length, 0);
     if (pending > 0 && !opts.confirmSkips) {
       throw new RepositoryError('NEEDS_CONFIRMATION', `${pending} planned sets will be saved as skipped.`, undefined, { pending });
@@ -520,14 +635,14 @@ export class Repository {
       `SELECT w.id, w.workout_date FROM workout w
         WHERE w.owner_id = ? AND w.state = 'finished' AND w.id IS NOT ?
           AND EXISTS (SELECT 1 FROM entry e JOIN set_row s ON s.entry_id = e.id
-                       WHERE e.workout_id = w.id AND e.exercise_id = ? AND s.state = 'done')
+                       WHERE e.workout_id = w.id AND e.exercise_id = ? AND s.state = 'done' AND s.phase = 'working')
         ORDER BY w.workout_date DESC, w.finished_at DESC LIMIT 1`,
       [this.ownerId, excludeWorkoutId ?? null, exerciseId],
     );
     if (!w) return null;
     const sets = await this.db.all<Parameters<typeof mapSet>[0]>(
       `SELECT s.*, s.entry_id FROM set_row s JOIN entry e ON e.id = s.entry_id
-        WHERE e.workout_id = ? AND e.exercise_id = ? AND s.state = 'done' ORDER BY e.position, s.position`,
+        WHERE e.workout_id = ? AND e.exercise_id = ? AND s.state = 'done' AND s.phase = 'working' ORDER BY e.position, s.position`,
       [w.id, exerciseId],
     );
     return { workoutId: w.id, date: w.workout_date, sets: sets.map(mapSet) };
@@ -735,7 +850,7 @@ export class Repository {
     const w = await this.requireWorkout(this.db, workoutId);
     if (w.state !== 'finished') throw new RepositoryError('VALIDATION', 'Finish the workout before saving it as a routine.', 'workout');
     return w.entries
-      .map((e) => ({ e, done: e.sets.filter((s) => s.state === 'done') }))
+      .map((e) => ({ e, done: e.sets.filter((s) => s.state === 'done' && s.phase === 'working') }))
       .filter(({ done }) => done.length > 0)
       .map(({ e, done }) => {
         const last = done[done.length - 1];

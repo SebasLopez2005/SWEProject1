@@ -2,7 +2,7 @@
 // pull the account's feed (R17), with conflicts kept for the lifter (contracts/sync-gateway.md).
 import type { SqlDriver } from '../data/driver';
 import { appendOperation, type OutboxDeps } from '../data/outbox';
-import { loadRoutines, routinePayload } from '../data/routines';
+import { snapshotPayload } from '../data/p5';
 import { loadWorkout, workoutPayload } from '../data/workouts';
 import type { ChangeScope } from '../state/changes';
 import { applyRemote, ApplyError, SCOPES_FOR } from './apply';
@@ -288,9 +288,9 @@ export class SyncEngine {
               await tx.run(
                 `INSERT INTO set_row (id, entry_id, position, phase, state, target_reps, target_seconds, target_load_tenths, target_unit,
                    target_rir_min, target_rir_max, actual_load_tenths, actual_unit, actual_reps, actual_seconds, actual_rir, completed_at)
-                 VALUES (?, ?, ?, 'working', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                 [
-                  this.deps.uuid(), entryId, s.position, state, s.targetReps, s.targetSeconds, s.targetLoadTenths, s.targetUnit,
+                  this.deps.uuid(), entryId, s.position, s.phase, state, s.targetReps, s.targetSeconds, s.targetLoadTenths, s.targetUnit,
                   s.targetRirMin, s.targetRirMax, state === 'done' ? s.actualLoadTenths : null, state === 'done' ? s.actualUnit : null,
                   state === 'done' ? s.actualReps : null, state === 'done' ? s.actualSeconds : null, state === 'done' ? s.actualRir : null,
                   state === 'done' ? s.completedAt : null,
@@ -310,17 +310,8 @@ export class SyncEngine {
       } else {
         await tx.run('DELETE FROM outbox WHERE owner_id = ? AND aggregate_type = ? AND aggregate_id = ?', [this.ownerId, type, id]);
         await setServerRevision(tx, this.ownerId, type, id, c.remoteRevision ?? 0);
-        let payload: Record<string, unknown> | null = null;
-        if (type === 'routine') {
-          const [r] = await loadRoutines(tx, this.ownerId, id);
-          payload = r ? routinePayload(r) : { deleted: true };
-        } else {
-          const s = await tx.get<{ unit: string | null; show_equivalent: number; text_scale: number; default_rest_s: number }>(
-            'SELECT unit, show_equivalent, text_scale, default_rest_s FROM settings WHERE owner_id = ?',
-            [this.ownerId],
-          );
-          if (s) payload = { unit: s.unit, showEquivalent: s.show_equivalent === 1, textScale: s.text_scale, defaultRestSeconds: s.default_rest_s };
-        }
+        // One snapshot builder for every record type (the old branch sent exercises a settings payload).
+        const payload = await snapshotPayload(tx, this.ownerId, type, id);
         if (payload) await appendOperation(tx, this.deps, { ownerId: this.ownerId, aggregateType: type, aggregateId: id, baseRevision: c.remoteRevision ?? 0, payload });
       }
       await deleteConflict(tx, this.ownerId, type, id);

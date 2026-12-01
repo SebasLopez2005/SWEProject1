@@ -15,6 +15,12 @@ export type Settings = {
   defaultRestSeconds: number;
   /** P3 TR-07A: the figure used by "How to perform" and the P4 muscle map. */
   bodyFigure: BodyFigure;
+  /** P5 TR-11: optional target bodyweight. */
+  bodyweightTarget: { loadTenths: number; unit: Unit; date: string | null } | null;
+  /** P5 TR-12: weekdays use Expo numbering, 1 = Sunday … 7 = Saturday. */
+  reminders: { enabled: boolean; weekdays: number[]; time: string };
+  /** P5 TR-13: local alert when the rest countdown ends. */
+  restAlert: boolean;
 };
 
 export type Exercise = {

@@ -57,7 +57,7 @@ describe('apply_mutation', () => {
   });
 
   it('rejects unknown types, unsupported schema versions and non-object payloads', async () => {
-    expect(await apply(cloud, userA, op({ aggregateType: 'goal' as never }))).toEqual({ status: 'rejected', reason: 'unknown_type' });
+    expect(await apply(cloud, userA, op({ aggregateType: 'nutrition' as never }))).toEqual({ status: 'rejected', reason: 'unknown_type' });
     expect(await apply(cloud, userA, op({ schemaVersion: 2 }))).toEqual({ status: 'rejected', reason: 'unsupported_schema' });
     expect(await apply(cloud, userA, op({ payload: [] as never }))).toEqual({ status: 'rejected', reason: 'invalid_payload' });
   });

@@ -46,7 +46,7 @@ describe.each(impls)('%s', (name, make) => {
   it('rejects future dates, unknown types and bad schema identically', async () => {
     const g = await session();
     expect(await g.applyMutation(op({ aggregateType: 'workout', payload: { workoutDate: '2999-01-01', state: 'finished' } }))).toEqual({ status: 'rejected', reason: 'future_date' });
-    expect(await g.applyMutation(op({ aggregateType: 'goal' as never }))).toEqual({ status: 'rejected', reason: 'unknown_type' });
+    expect(await g.applyMutation(op({ aggregateType: 'nutrition' as never }))).toEqual({ status: 'rejected', reason: 'unknown_type' });
     expect(await g.applyMutation(op({ schemaVersion: 3 }))).toEqual({ status: 'rejected', reason: 'unsupported_schema' });
   });
 

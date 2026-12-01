@@ -63,6 +63,11 @@ export default function Summary() {
             <AppText variant="headline" tabular>
               {planned ? `${s.doneSets} of ${s.totalRows} planned` : s.doneSets}
             </AppText>
+            {s.warmupSets ? (
+              <AppText variant="secondary" color={colors.muted}>
+                + {s.warmupSets} warm-up
+              </AppText>
+            ) : null}
           </View>
           <View>
             <AppText variant="caption" color={colors.muted}>

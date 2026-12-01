@@ -1,7 +1,7 @@
 // T020 — scoped change events (research R9, FR-033, UI-05). The repository emits the scopes a
 // mutation touched; screens listen only to the scopes they read.
 
-export type ChangeScope = 'activeWorkout' | 'finishedWorkouts' | 'routines' | 'exercises' | 'settings' | 'rest' | 'sync';
+export type ChangeScope = 'activeWorkout' | 'finishedWorkouts' | 'routines' | 'exercises' | 'settings' | 'rest' | 'sync' | 'goals' | 'bodyweight';
 
 type Listener = (scopes: ReadonlySet<ChangeScope>) => void;
 

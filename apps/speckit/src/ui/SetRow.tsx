@@ -37,6 +37,7 @@ export function toActuals(type: LoggingType, unit: Unit, v: RowValues): Actuals 
 
 export function SetRow({
   number,
+  name: spokenName,
   loggingType,
   unit,
   set,
@@ -51,7 +52,9 @@ export function SetRow({
   onUnskip,
   onUndo,
 }: {
-  number: number;
+  number: number | string;
+  /** Spoken name, e.g. "Warm-up 1"; defaults to "Set N" (P5 FR-512). */
+  name?: string;
   loggingType: LoggingType;
   unit: Unit;
   /** A recorded set, or null for the draft row. */
@@ -72,6 +75,7 @@ export function SetRow({
   onUnskip?: () => void;
   onUndo?: () => void;
 }) {
+  const setName = spokenName ?? `Set ${number}`;
   const scale = useTextScale();
   const [editing, setEditing] = useState(set === null);
   const [values, setValues] = useState<RowValues>(initial ?? { load: '', reps: '', seconds: '', rir: '' });
@@ -148,7 +152,7 @@ export function SetRow({
   };
 
   const openMenu = () =>
-    showMenu(`Set ${number}`, [
+    showMenu(`${setName}`, [
       {
         label: 'Edit',
         run: () => {
@@ -161,7 +165,7 @@ export function SetRow({
     ]);
 
   const openPendingMenu = () =>
-    showMenu(`Set ${number}`, [
+    showMenu(`${setName}`, [
       ...(onSkip ? [{ label: 'Skip this set', run: onSkip }] : []),
       ...(onDelete ? [{ label: 'Delete set', destructive: true, run: onDelete }] : []),
     ]);
@@ -170,7 +174,7 @@ export function SetRow({
     <NumberField
       value={values[key]}
       onChangeText={(t) => setValues((v) => ({ ...v, [key]: t }))}
-      accessibilityLabel={`Set ${number} ${label}`}
+      accessibilityLabel={`${setName} ${label}`}
       placeholder={placeholder}
       decimal={decimal}
       width={width}
@@ -185,7 +189,7 @@ export function SetRow({
       <Pressable
         onPress={onUnskip}
         accessibilityRole="button"
-        accessibilityLabel={`Set ${number} skipped. Restore it.`}
+        accessibilityLabel={`${setName} skipped. Restore it.`}
         style={{ minHeight: MIN_TARGET, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.sm, borderRadius: radius.sm, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.separator }}
       >
         <AppText variant="secondary" color={colors.faint} tabular style={{ width: 22 }}>
@@ -212,7 +216,7 @@ export function SetRow({
       <Pressable
         onPress={openMenu}
         accessibilityRole="button"
-        accessibilityLabel={`Set ${number}, ${summary}${set.actualRir != null ? `, RIR ${set.actualRir}` : ''}, recorded${target ? `, ${target}` : ''}. Opens edit and delete.`}
+        accessibilityLabel={`${setName}, ${summary}${set.actualRir != null ? `, RIR ${set.actualRir}` : ''}, recorded${target ? `, ${target}` : ''}. Opens edit and delete.`}
         style={{
           minHeight: MIN_TARGET,
           flexDirection: 'row',
@@ -257,13 +261,13 @@ export function SetRow({
   return (
     <View style={{ gap: 4 }}>
       {target ? (
-        <AppText variant="caption" color={colors.accent} style={{ marginLeft: 30 }} accessibilityLabel={`Set ${number} ${target}`}>
+        <AppText variant="caption" color={colors.accent} style={{ marginLeft: 30 }} accessibilityLabel={`${setName} ${target}`}>
           {target}
         </AppText>
       ) : null}
       <View style={{ minHeight: MIN_TARGET, flexDirection: 'row', flexWrap: wide ? 'wrap' : 'nowrap', alignItems: 'center', gap: space.sm, paddingHorizontal: space.sm }}>
         {set?.state === 'pending' ? (
-          <Pressable onPress={openPendingMenu} accessibilityRole="button" accessibilityLabel={`Set ${number} options: skip or delete`} hitSlop={11} style={{ width: 22 }}>
+          <Pressable onPress={openPendingMenu} accessibilityRole="button" accessibilityLabel={`${setName} options: skip or delete`} hitSlop={11} style={{ width: 22 }}>
             <AppText variant="secondary" color={colors.accent} tabular>
               {number}
             </AppText>

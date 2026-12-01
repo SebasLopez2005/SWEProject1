@@ -23,6 +23,8 @@ export type WorkoutSummary = {
   durationMs: number | null;
   exercises: { name: string; doneSets: number; totalRows: number }[];
   doneSets: number;
+  /** P5 FR-512: completed warm-up rows, counted apart from working sets. */
+  warmupSets: number;
   totalRows: number;
   weightedVolume: number;
   repsOnlyTotal: number;
@@ -33,21 +35,24 @@ export function summarize(w: SummaryInput, display: Unit): WorkoutSummary {
   const weighted: WeightedSet[] = [];
   let repsOnlyTotal = 0;
   let secondsTotal = 0;
+  let warmups = 0;
   const exercises = w.entries.map((e) => {
-    const done = e.sets.filter((s) => s.state === 'done');
+    const done = e.sets.filter((s) => s.state === 'done' && (s as { phase?: string }).phase !== 'warmup');
+    warmups += e.sets.filter((s) => s.state === 'done' && (s as { phase?: string }).phase === 'warmup').length;
     for (const s of done) {
       if (e.exercise.loggingType === 'weight_reps' && s.actualLoadTenths != null && s.actualUnit && s.actualReps) {
         weighted.push({ loadTenths: s.actualLoadTenths, unit: s.actualUnit, reps: s.actualReps });
       } else if (e.exercise.loggingType === 'reps') repsOnlyTotal += s.actualReps ?? 0;
       else if (e.exercise.loggingType === 'seconds') secondsTotal += s.actualSeconds ?? 0;
     }
-    return { name: e.exercise.name, doneSets: done.length, totalRows: e.sets.length };
+    return { name: e.exercise.name, doneSets: done.length, totalRows: e.sets.filter((s) => (s as { phase?: string }).phase !== 'warmup').length };
   });
   return {
     workoutDate: w.workoutDate,
     durationMs: w.startedAt != null && w.finishedAt != null ? w.finishedAt - w.startedAt : null,
     exercises,
     doneSets: exercises.reduce((a, e) => a + e.doneSets, 0),
+    warmupSets: warmups,
     totalRows: exercises.reduce((a, e) => a + e.totalRows, 0),
     weightedVolume: sumWeighted(weighted, display),
     repsOnlyTotal,

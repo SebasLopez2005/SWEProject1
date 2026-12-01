@@ -2,15 +2,24 @@
 
 Team: Sebastian Lopez and Diego Bonilla. Due December 4, 2026.
 
-**Status (December 1, 2026).** Slice P1, offline workout recording, is fully specified,
-planned, broken into tasks, analyzed and built.
+**Status (December 2, 2026).** All five slices are specified, clarified, planned, broken into tasks,
+analyzed and built, one SpecKit cycle per slice:
+- P1: offline recording.
+- P2: accounts and sync.
+- P3: history, corrections and the exercise library.
+- P4: progress, muscle map and reports.
+- P5: goals, export, bodyweight, reminders and warm-ups.
 
-- **Tasks and tests:** 77 of 78 tasks are done and 104 automated tests pass.
-- **App:** it runs on the iPhone 17 Pro simulator, including a Release build with no development
-  server.
-- **Open task:** T078 needs a tester who has never used the app.
-- **Later slices:** P2–P5 (accounts and sync, history, progress, goals) have not been specified
-  yet. Section 8 lists every gap.
+- **Tasks and tests:** 171 of 172 tasks are done (P1 77/78, P2 32/32, P3 25/25, P4 16/16,
+  P5 21/21). 206 automated tests pass, including the cloud SQL run in Postgres (PGlite).
+- **App:** every slice was verified on the iPhone 17 Pro simulator, with screenshots in
+  [`evidence/`](evidence). The final Release build runs without a development server
+  ([P5 evidence](evidence/p5/README.md)).
+- **Open items (§8):**
+  - T078 needs a tester who has never used the app.
+  - The live Supabase project needs the owner to create or restore it (cost and an external
+    change).
+  - TR-05 mobility and the TR-13 Live Activity are documented deviations.
 
 Every step has its own pull request ([§7](#7-links)), and every prompt is recorded word for word
 in [`prompts/`](prompts).
@@ -43,7 +52,7 @@ File: [`apps/speckit/.specify/memory/constitution.md`](../../apps/speckit/.speci
 | 1.1.0 | Constitution review | [02](prompts/02-constitution-review-v1.1.md) | Review against the design sources and the SpecKit templates found eight issues. Fixed a scope contradiction (`SCOPE.md` excluded rest timers and bodyweight that TR-03/TR-11 require) with a source-precedence order; forced test tasks despite the template's "tests optional" default; added Principle VII (no code copied from the Part 2 apps, P1–P5 priority slices); made density testable with the UI-04 check; listed the six save/upload states; pinned the catalog revision; marked device-only checks as unverified until run on an iPhone. |
 | 1.1.1 | Constitution v1.1.1 | [08](prompts/08-constitution-v1.1.1.md) | Analyze finding C1: Principle I required every task to cite a requirement, which setup and tooling tasks cannot do. Setup tasks now cite the plan or research decision instead; story tasks still cite requirements. PATCH: intent unchanged. |
 
-Why we stopped improving it: after v1.1.1 the constitution had been exercised by every SpecKit step on P1. Specify exposed a scope gap (TR-04/TR-05 not in any slice), the plan's Constitution Check passed 7/7 before and after design, the "tests requested" rule from v1.1.0 forced test tasks exactly as intended, and analyze found the last wording defect. The one open item, where warm-up and mobility belong, is a team scope decision rather than a rule defect, so we stopped amending and moved to implementation.
+Why we stopped improving it: after v1.1.1 the constitution had been exercised by every SpecKit step on P1. Specify exposed a scope gap (TR-04/TR-05 not in any slice), the plan's Constitution Check passed 7/7 before and after design, the "tests requested" rule from v1.1.0 forced test tasks exactly as intended, and analyze found the last wording defect. The one open item, where warm-up and mobility belong, is a team scope decision rather than a rule defect, so we stopped amending and moved to implementation. The P5 clarify round later settled it inside the slice's spec (warm-ups built, mobility deferred) without changing a principle, which confirmed that no further amendment was needed.
 
 ## 3. Specs per feature
 
@@ -52,11 +61,15 @@ Feature slices follow constitution Principle VII (P1 → P5).
 | Slice | Spec | Prompt | Requirements | State |
 | --- | --- | --- | --- | --- |
 | P1 Offline workout recording | [`specs/001-offline-workout-recording/spec.md`](../../apps/speckit/specs/001-offline-workout-recording/spec.md) | [03](prompts/03-spec-p1-workout-recording.md) | FW-01–08, FW-10, FW-11, FW-25–31, TR-01–03, BL-06 | Clarified, planned, tasked, analyzed, implemented (77/78 tasks) |
-| P2 Accounts and sync | — | — | FW-09, sign-in from `SCOPE.md` | Not specified yet (§8) |
-| P3 History, corrections, exercise library | — | — | FW-12–19, TR-06, TR-06A | Not specified yet (§8) |
-| P4 Progress, muscle map, reports | — | — | FW-20–24, TR-07, TR-07A, TR-08 | Not specified yet (§8) |
-| P5 Goals, export, bodyweight, reminders | — | — | TR-09–TR-13 | Not specified yet (§8) |
-| Unassigned: warm-up and mobility | — | — | TR-04, TR-05 | No slice yet; team decision (§8) |
+| P2 Accounts and sync | [`specs/002-account-sync/spec.md`](../../apps/speckit/specs/002-account-sync/spec.md) | [16](prompts/16-spec-p2-account-sync.md) | FW-09, sign-in from `SCOPE.md`, CONTRACTS sync 1–8 | Implemented (32/32); live Supabase pending the owner (§8) |
+| P3 History, corrections, exercise library | [`specs/003-history-library/spec.md`](../../apps/speckit/specs/003-history-library/spec.md) | [20](prompts/20-spec-p3-history-library.md) | FW-12–19, TR-06, TR-06A, TR-07A | Implemented (25/25) |
+| P4 Progress, muscle map, reports | [`specs/004-progress/spec.md`](../../apps/speckit/specs/004-progress/spec.md) | [22](prompts/22-spec-p4-progress.md) | FW-20–24, TR-07, TR-07A, TR-08 | Implemented (16/16) |
+| P5 Goals, export, bodyweight, reminders, warm-ups | [`specs/005-goals-export/spec.md`](../../apps/speckit/specs/005-goals-export/spec.md) | [24](prompts/24-spec-p5.md) | TR-04, TR-09–TR-13 | Implemented (21/21); TR-05 and the Live Activity deferred (§8) |
+| Warm-up (TR-04) assigned to P5; mobility (TR-05) | — | [24](prompts/24-spec-p5.md) | TR-04, TR-05 | Decided in the P5 clarify round: warm-ups built, mobility deferred |
+
+The full feature description and context table for P2–P5 are in each slice's spec prompt
+record (16, 20, 22, 24). Each one quotes its requirement IDs and the CONTRACTS rules, and says
+what belongs to later slices, as the P1 prompt below does.
 
 **Full P1 prompt** (feature description given to `/speckit-specify`; the record with its
 context table is [prompt 03](prompts/03-spec-p1-workout-recording.md)):
@@ -124,6 +137,10 @@ can reassign ownership once.
 | Slice | Plan | Prompt | Constitution Check |
 | --- | --- | --- | --- |
 | P1 | [`plan.md`](../../apps/speckit/specs/001-offline-workout-recording/plan.md) | [05](prompts/05-plan-p1.md) | 7/7 pass before and after design |
+| P2 | [`plan.md`](../../apps/speckit/specs/002-account-sync/plan.md) | [17](prompts/17-plan-p2.md) | 7/7; Supabase migration with RLS, a checked RPC and PGlite tests (research R14–R23) |
+| P3 | [`plan.md`](../../apps/speckit/specs/003-history-library/plan.md) | [20](prompts/20-spec-p3-history-library.md) | 7/7; SQLite v4, two tabs, a table-driven cloud type list (R24–R30) |
+| P4 | [`plan.md`](../../apps/speckit/specs/004-progress/plan.md) | [22](prompts/22-spec-p4-progress.md) | 7/7; read-only, no schema change, own SVG charts (R31–R36) |
+| P5 | [`plan.md`](../../apps/speckit/specs/005-goals-export/plan.md) | [24](prompts/24-spec-p5.md) | 7/7; one Complexity Tracking row (rebuilding `set_row` for warm-ups) (R37–R44) |
 
 **P1 plan.** One Expo SDK 58 project in `apps/speckit` with four layers: routes, pure domain
 rules, a data layer behind a `SqlDriver` port, and a small UI kit. The key choices and why:
@@ -187,6 +204,10 @@ Both changes went into `plan.md` in the PR that found them.
 | Slice | Tasks | Prompt | Size |
 | --- | --- | --- | --- |
 | P1 | [`tasks.md`](../../apps/speckit/specs/001-offline-workout-recording/tasks.md) | [06](prompts/06-tasks-p1.md), [07](prompts/07-analyze-p1.md) | 78 tasks after analyze (77 generated), 8 phases, 16 test-writing tasks, 40 parallel |
+| P2 | [`tasks.md`](../../apps/speckit/specs/002-account-sync/tasks.md) | [18](prompts/18-tasks-analyze-p2.md) | 32 tasks (T101–T132) |
+| P3 | [`tasks.md`](../../apps/speckit/specs/003-history-library/tasks.md) | [20](prompts/20-spec-p3-history-library.md) | 25 tasks (T201–T225) |
+| P4 | [`tasks.md`](../../apps/speckit/specs/004-progress/tasks.md) | [22](prompts/22-spec-p4-progress.md) | 16 tasks (T301–T316), analyze table at the end |
+| P5 | [`tasks.md`](../../apps/speckit/specs/005-goals-export/tasks.md) | [24](prompts/24-spec-p5.md) | 21 tasks (T401–T421), analyze table at the end |
 
 **Sample from P1** (one per phase type):
 
@@ -233,6 +254,7 @@ for setup tasks, which leads to amendment v1.1.1.
 | P2 | Spec → plan → tasks → implement (T101–T132) | [16](prompts/16-spec-p2-account-sync.md), [17](prompts/17-plan-p2.md), [18](prompts/18-tasks-analyze-p2.md), [19](prompts/19-implement-p2.md), [evidence](evidence/p2/README.md) | 32/32 tasks; 148 tests; cloud SQL tested in Postgres (PGlite); sync scenarios 1–6 on the simulator with the dev test server; device foreign-key defect from P1 found and fixed; live Supabase not verified (no project without the owner) |
 | P3 | Spec → plan → tasks → implement (T201–T225) | [20](prompts/20-spec-p3-history-library.md), [21](prompts/21-implement-p3.md), [evidence](evidence/p3/README.md) | 25/25 tasks; 170 tests; history, corrections, custom exercises, form guides and body figure verified on the simulator, including 200 %; a stuck-migration defect found and fixed with migration v5 |
 | P4 | Spec → plan → tasks → implement (T301–T316) | [22](prompts/22-spec-p4-progress.md), [23](prompts/23-implement-p4.md), [evidence](evidence/p4/README.md) | 16/16 tasks; 186 tests; per-exercise and weekly graphs, muscle map with contributions, and monthly report verified on the simulator against hand-checked numbers; read-only slice with no schema change |
+| P5 | Spec → plan → tasks → implement (T401–T421) | [24](prompts/24-spec-p5.md), [25](prompts/25-implement-p5.md), [evidence](evidence/p5/README.md) | 21/21 tasks; 206 tests; goals, bodyweight, CSV export via the share sheet, reminders and rest-end alert (real permission prompt and request ids), warm-up sets verified on the simulator; TR-05 mobility and the TR-13 Live Activity deferred as documented gaps; two earlier sync defects found and fixed |
 
 Implementation exposed four problems the artifacts had not predicted (an npm peer conflict, a logging-type rule that misclassified Olympic lifts, tab routes that cannot host native large titles, and a missing index route). Each fix was written back into research.md, tasks.md or plan.md in the same PR, as the constitution's workflow section requires.
 
@@ -306,7 +328,7 @@ whenever implementation proved it wrong. Every artifact lives in
   [`videos/walkthrough-script.md`](videos/walkthrough-script.md).
 - **Demo video (≤ 10 min):** link to be added after recording. Script:
   [`videos/demo-script.md`](videos/demo-script.md).
-- **Evidence:** [`evidence/p1/README.md`](evidence/p1/README.md).
+- **Evidence:** [P1](evidence/p1/README.md), [P2](evidence/p2/README.md), [P3](evidence/p3/README.md), [P4](evidence/p4/README.md), [P5](evidence/p5/README.md).
 
 **Pull requests, one per SpecKit step, stacked in order:**
 
@@ -329,6 +351,14 @@ whenever implementation proved it wrong. Every artifact lives in
 | [#69](https://github.com/SebasLopez2005/SWEProject1/pull/69) | Implement US5, units and text size (T066–T072) |
 | [#70](https://github.com/SebasLopez2005/SWEProject1/pull/70) | Implement Polish (T073–T077) |
 | [#71](https://github.com/SebasLopez2005/SWEProject1/pull/71) | Report completion and video scripts |
+| [#72](https://github.com/SebasLopez2005/SWEProject1/pull/72) | Spec, clarify, plan, tasks, analyze 002 (P2 accounts and sync) |
+| [#73](https://github.com/SebasLopez2005/SWEProject1/pull/73) | Implement P2 (T101–T132) |
+| [#74](https://github.com/SebasLopez2005/SWEProject1/pull/74) | Spec, clarify, plan, tasks, analyze 003 (P3 history and library) |
+| [#75](https://github.com/SebasLopez2005/SWEProject1/pull/75) | Implement P3 (T201–T225) |
+| [#76](https://github.com/SebasLopez2005/SWEProject1/pull/76) | Spec, clarify, plan, tasks, analyze 004 (P4 progress) |
+| [#77](https://github.com/SebasLopez2005/SWEProject1/pull/77) | Implement P4 (T301–T316) |
+| [#78](https://github.com/SebasLopez2005/SWEProject1/pull/78) | Spec, clarify, plan, tasks, analyze 005 (P5 goals, export, bodyweight, reminders) |
+| [#79](https://github.com/SebasLopez2005/SWEProject1/pull/79) | Implement P5 (T401–T421) and final report update |
 
 ## 8. Gaps and how the artifacts were adjusted
 
@@ -349,16 +379,29 @@ whenever implementation proved it wrong. Every artifact lives in
 | US5 | The text-size picker wrapped at 200 %; rest bar, lists and editor clipped | T071 fixes, recorded in prompt 14 |
 | Polish | Number fields and segments below 44 pt | T075 fixes |
 
-### 8.2 Open gaps (not hidden)
+### 8.2 Gaps found while building P2–P5
 
-- **P2–P5 are not specified or built.** The app works fully as P1: offline logging, routines,
-  rest, reuse, units and text size. Accounts and sync, history and corrections, progress
-  graphs, the muscle map and reports, and goals/export/reminders are not built. The constitution
-  orders them, and each needs its own specify → plan → tasks → implement cycle.
-- **TR-04/TR-05 (warm-up, mobility)** have no slice. Assigning them is a team decision.
+| Found in | Gap | Adjustment |
+| --- | --- | --- |
+| P2 sync run | Cascade deletes never ran inside device transactions (since P1) | Driver turns foreign keys on; migration v3; research R23 |
+| P2 sync run | Every new phone produced a settings conflict | Only a new account takes the phone's settings |
+| P3 simulator | A development database stuck at v4 refused exercise operations | Migration v5 plus a regression test |
+| P3 simulator | Finished-workout delete promised an undo; body-figure toggle missing | Fixed in the same PR, recorded in evidence |
+| P4 analyze | The warm-up exclusion had no mechanism | Query filters `phase = 'working'` |
+| P5 implement | Custom exercises not re-owned at sign-in (P3); "keep this phone's" sent the wrong payload type | `claimDeviceData` and one `snapshotPayload` builder, with tests |
+
+### 8.3 Open gaps (not hidden)
+
+- **Live Supabase.** The cloud SQL is tested in Postgres (PGlite), and the app syncs end to end
+  against the development test server. No Supabase project was created or restored: that costs
+  money and changes the owner's cloud account, so it needs the owner. To connect one, apply the
+  three migrations in `apps/speckit/supabase/migrations` and put the URL and publishable key in
+  `.env` (see the README).
+- **TR-05 mobility block and the TR-13 Live Activity.** Both are deferred, and written as
+  deviations in the P5 spec as Principle I requires. The rest-end notification half of TR-13 is
+  built.
 - **T078 / SC-004.** First-time-user timing needs a tester new to the app.
 - **Device-only checks.**
-  - An airplane-mode run on a physical iPhone has not been done. The Release build ran without
-    a development server, but the host network was on.
-  - No VoiceOver pass has been done.
+  - No airplane-mode run on a physical iPhone.
+  - No VoiceOver pass. The labels are in code but have not been read on a device.
   - Release-build timing has not been measured.

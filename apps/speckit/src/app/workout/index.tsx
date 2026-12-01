@@ -47,7 +47,7 @@ export default function ActiveWorkout() {
   }
   if (!workout) return <Screen>{null}</Screen>;
 
-  const doneSets = workout.entries.reduce((n, e) => n + e.sets.filter((s) => s.state === 'done').length, 0);
+  const doneSets = workout.entries.reduce((n, e) => n + e.sets.filter((s) => s.state === 'done').length, 0); // includes warm-ups: all are deleted on discard
 
   const finish = async (confirmSkips = false) => {
     try {

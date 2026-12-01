@@ -49,7 +49,16 @@ describe('repository foundation', () => {
 
   it('starts with no unit chosen and default settings', async () => {
     const { repo } = await openRepo();
-    expect(await repo.getSettings()).toEqual({ unit: null, showEquivalent: true, textScale: 100, defaultRestSeconds: 120, bodyFigure: 'male' });
+    expect(await repo.getSettings()).toEqual({
+      unit: null,
+      showEquivalent: true,
+      textScale: 100,
+      defaultRestSeconds: 120,
+      bodyFigure: 'male',
+      bodyweightTarget: null,
+      reminders: { enabled: false, weekdays: [], time: '18:00' },
+      restAlert: false,
+    });
   });
 
   it('a settings update writes exactly one outbox row with a schema-valid payload', async () => {

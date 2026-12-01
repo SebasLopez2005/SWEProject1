@@ -22,7 +22,7 @@ type SessionValue = {
   reopen: () => Promise<Repository>;
 };
 
-const ALL_SCOPES: ChangeScope[] = ['activeWorkout', 'finishedWorkouts', 'routines', 'exercises', 'settings', 'rest', 'sync'];
+const ALL_SCOPES: ChangeScope[] = ['activeWorkout', 'finishedWorkouts', 'routines', 'exercises', 'settings', 'rest', 'sync', 'goals', 'bodyweight'];
 
 const SessionContext = createContext<SessionValue | null>(null);
 

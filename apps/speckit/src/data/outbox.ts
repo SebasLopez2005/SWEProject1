@@ -5,7 +5,7 @@
 import type { SqlDriver } from './driver';
 import { SCHEMA_VERSION } from './schema';
 
-export type AggregateType = 'workout' | 'routine' | 'settings' | 'exercise';
+export type AggregateType = 'workout' | 'routine' | 'settings' | 'exercise' | 'goal' | 'bodyweight';
 
 export type OutboxOperation = {
   operationId: string;

@@ -6,6 +6,8 @@ import type { SqlDriver } from './driver';
 export type SetView = {
   id: string;
   position: number;
+  /** P5 TR-04: warm-up rows never count as working sets. */
+  phase: 'warmup' | 'working';
   state: SetState;
   targetReps: number | null;
   targetSeconds: number | null;
@@ -81,6 +83,7 @@ type SetRow = {
   id: string;
   entry_id: string;
   position: number;
+  phase: 'warmup' | 'working';
   state: SetState;
   target_reps: number | null;
   target_seconds: number | null;
@@ -100,6 +103,7 @@ export function mapSet(r: SetRow): SetView {
   return {
     id: r.id,
     position: r.position,
+    phase: r.phase ?? 'working',
     state: r.state,
     targetReps: r.target_reps,
     targetSeconds: r.target_seconds,
@@ -189,7 +193,7 @@ export function workoutPayload(w: WorkoutView) {
       sets: e.sets.map((s) => ({
         id: s.id,
         position: s.position,
-        phase: 'working' as const,
+        phase: s.phase,
         state: s.state,
         targetReps: s.targetReps,
         targetSeconds: s.targetSeconds,

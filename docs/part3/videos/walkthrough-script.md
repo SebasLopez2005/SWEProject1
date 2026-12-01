@@ -102,18 +102,18 @@ browser to 125 % so diffs are readable.
 > story 1 MVP build alone. The undo rule now matches between the spec and the data model. And we
 > added a task for the first-time-user timing, which had no task. That brings it to 78."
 
-## 8:10–9:00 · When we moved to implementation (S)
+## 8:10–9:40 · Repeating the cycle for P2–P5, and implementation (S)
 
-**Show:** `docs/part3/REPORT.md` §5b, the implementation log.
+- PR list in REPORT §7, #72 to #79: one spec PR and one implement PR per slice.
+- Each spec PR is a template commit followed by our edits, so the diff shows exactly what we
+  changed in SpecKit's output.
+- Clarify answers. For example, P5 settled where warm-ups and mobility go and deferred the Live
+  Activity in the spec rather than silently.
+- Analyze tables at the end of the P4 and P5 `tasks.md`.
+- Implement PRs: tests first, then simulator evidence in `docs/part3/evidence/pN`.
 
-> "After analyze, every requirement mapped to a task, so we started implementing, one PR per
-> story. When implementation contradicted an artifact, we fixed the artifact in the same PR:
-> four times in research, twice in the plan, once in the data model, and in tasks.md
-> throughout. The demo video shows the result and the gaps that are still open. Thanks."
+> "Each time verification found a defect, we fixed it in the same PR and wrote it into an
+> artifact: research R23, migration v5, the P5 claim fix. That's Principle VI, verified before
+> claimed."
 
----
-
-**Before recording:**
-
-- [ ] Open PRs #55–#63 and the four files above in tabs, in order.
-- [ ] Time a dry run. If it runs over 9:30, cut the R3/R7/R9 detail first.
+> "So far: 171 of 172 tasks and 206 tests. What's not done is listed in §8, not hidden."
