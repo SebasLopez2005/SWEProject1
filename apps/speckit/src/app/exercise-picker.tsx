@@ -1,17 +1,17 @@
 // T037 — exercise picker (FR-018): substring search that never blocks typing, muscle filter,
 // recently used first when the search is empty.
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams, type Href } from 'expo-router';
 import { useDeferredValue, useEffect, useState } from 'react';
 import { FlatList, Pressable, ScrollView, TextInput, View } from 'react-native';
 import type { Exercise } from '../domain/types';
 import { deliverPick } from '../state/picker';
 import { useSession } from '../state/session';
-import { AppText, Banner, useTextScale } from '../ui/kit';
+import { AppText, Banner, Button, useTextScale } from '../ui/kit';
+import { ExerciseRow } from '../ui/ExerciseRow';
 import { colors, MIN_TARGET, radius, space, typeScale } from '../ui/theme';
 
 const MUSCLES = ['chest', 'shoulders', 'triceps', 'biceps', 'lats', 'middle back', 'quadriceps', 'hamstrings', 'glutes', 'calves', 'abdominals', 'lower back', 'forearms', 'traps'];
 
-const TYPE_LABEL: Record<Exercise['loggingType'], string> = { weight_reps: 'Weight & reps', reps: 'Reps only', seconds: 'Seconds' };
 
 export default function ExercisePicker() {
   const { workoutId } = useLocalSearchParams<{ workoutId?: string }>();
@@ -110,31 +110,15 @@ export default function ExercisePicker() {
         keyboardDismissMode="on-drag"
         contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: 60 }}
         ListEmptyComponent={
+          <View style={{ gap: space.sm }}>
           <AppText color={colors.muted} style={{ paddingVertical: space.lg }}>
-            No exercise matches “{text.trim()}”. Custom exercises arrive in a later slice.
+            No exercise matches “{text.trim()}”.
           </AppText>
+          <Button title="Create it as your own exercise" variant="secondary" onPress={() => router.push({ pathname: '/exercise/edit' as never, params: { name: text.trim() } })} />
+          </View>
         }
         renderItem={({ item }) => (
-          <Pressable
-            onPress={() => pick(item)}
-            accessibilityRole="button"
-            accessibilityLabel={`Add ${item.name}, ${TYPE_LABEL[item.loggingType]}`}
-            style={({ pressed }) => ({
-              minHeight: MIN_TARGET + 8,
-              paddingVertical: space.sm,
-              borderBottomWidth: 0.5,
-              borderBottomColor: colors.separator,
-              backgroundColor: pressed ? colors.surface : 'transparent',
-              justifyContent: 'center',
-            })}
-          >
-            <AppText>{item.name}</AppText>
-            <AppText variant="secondary" color={colors.muted}>
-              {[item.primaryMuscles[0], item.equipment !== 'unknown' ? item.equipment : null, TYPE_LABEL[item.loggingType]]
-                .filter(Boolean)
-                .join(' · ')}
-            </AppText>
-          </Pressable>
+          <ExerciseRow item={item} actionLabel="Add" onPress={() => void pick(item)} onInfo={() => router.push(`/exercise/${item.id}` as Href)} />
         )}
       />
     </View>
