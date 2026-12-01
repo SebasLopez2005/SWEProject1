@@ -30,7 +30,11 @@ File: [`apps/speckit/.specify/memory/constitution.md`](../../apps/speckit/.speci
 | template | SpecKit init | — | SpecKit's default template with placeholder principles, committed untouched as the baseline. |
 | 1.0.0 | Constitution v1 | [01](prompts/01-constitution-v1.md) | Replaced every placeholder. Six principles: design as baseline, offline-first durability (non-negotiable), owner isolation and server integrity, exact units and dates, fast native accessible logging, verified before claimed. Added technology/security constraints and a PR-per-artifact workflow. |
 
-Why we stopped improving it: to be completed after the review round.
+| 1.1.0 | Constitution review | [02](prompts/02-constitution-review-v1.1.md) | Review against the design sources and the SpecKit templates found eight issues. Fixed a scope contradiction (`SCOPE.md` excluded rest timers and bodyweight that TR-03/TR-11 require) with a source-precedence order; forced test tasks despite the template's "tests optional" default; added Principle VII (no code copied from the Part 2 apps, P1–P5 priority slices); made density testable with the UI-04 check; listed the six save/upload states; pinned the catalog revision; marked device-only checks as unverified until run on an iPhone. |
+
+Why we stopped improving it: to be completed. The next signal is `/speckit-specify` and
+`/speckit-plan`: if their Constitution Check exposes a rule that is missing or wrong, it gets
+amended in its own PR; otherwise v1.1.0 is final.
 
 ## 3. Specs per feature
 
