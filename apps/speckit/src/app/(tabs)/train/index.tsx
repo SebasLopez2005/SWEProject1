@@ -6,14 +6,29 @@ import { View } from 'react-native';
 import { formatShortDate, todayLocal } from '../../../domain/dates';
 import { RepositoryError } from '../../../data/repository';
 import { useScoped, useSession } from '../../../state/session';
-import { AppText, Banner, Button, Card, confirm, Screen } from '../../../ui/kit';
+import { describeItem } from '../../../ui/describe';
+import { AppText, Banner, Button, Card, confirm, Group, ListRow, Screen, SectionHeader } from '../../../ui/kit';
 import { colors, space } from '../../../ui/theme';
 
 export default function Train() {
   const { repo } = useSession();
-  const { data } = useScoped(['activeWorkout'], () => repo.getActiveWorkout());
+  const { data } = useScoped(['activeWorkout', 'routines'], async () => ({
+    active: await repo.getActiveWorkout(),
+    routines: await repo.listRoutines(),
+  }));
   const [error, setError] = useState<string | null>(null);
-  const active = data ?? null;
+  const active = data?.active ?? null;
+  const routines = data?.routines ?? [];
+
+  const startRoutine = async (id: string) => {
+    try {
+      setError(null);
+      await repo.startFromRoutine(id);
+      router.push('/workout');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Not saved. Try again.');
+    }
+  };
 
   const start = async () => {
     try {
@@ -77,9 +92,28 @@ export default function Train() {
         </Card>
       ) : (
         <View style={{ gap: space.sm }}>
-          <Button title="Start empty workout" onPress={start} />
+          {routines.length ? (
+            <>
+              <SectionHeader title="Start a routine" />
+              <Group>
+                {routines.map((r) => (
+                  <ListRow
+                    key={r.id}
+                    title={r.name}
+                    subtitle={r.items.map(describeItem).join(' · ')}
+                    value="Start"
+                    onPress={() => startRoutine(r.id)}
+                    accessibilityLabel={`Start ${r.name}`}
+                  />
+                ))}
+              </Group>
+            </>
+          ) : null}
+          <Button title="Start empty workout" variant={routines.length ? 'secondary' : 'primary'} onPress={start} />
           <AppText variant="secondary" color={colors.muted}>
-            Add exercises as you go. Each set is saved the moment you check it off, even with no signal.
+            {routines.length
+              ? 'Or add exercises as you go. Each set is saved the moment you check it off, even with no signal.'
+              : 'Add exercises as you go. Each set is saved the moment you check it off, even with no signal. Plan routines in the Routines tab.'}
           </AppText>
         </View>
       )}

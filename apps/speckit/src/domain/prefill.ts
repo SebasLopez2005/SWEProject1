@@ -46,3 +46,39 @@ export function prefillAdHoc(args: {
   if (!source) return { loadTenths: null, unit: args.entryUnit, reps: null, seconds: null, rir: null };
   return fromSet(source, args.loggingType, args.entryUnit);
 }
+
+export type PlannedTarget = {
+  targetReps: number | null;
+  targetSeconds: number | null;
+  targetLoadTenths: number | null;
+  targetUnit: Unit | null;
+};
+
+/**
+ * Planned row (FR-006, clarification 1): the routine's target first; a target without a load
+ * takes the load from the latest completed working set of the exercise.
+ */
+export function prefillPlanned(args: {
+  loggingType: LoggingType;
+  entryUnit: Unit;
+  target: PlannedTarget;
+  latestPrevious: DoneLike | null;
+}): Prefill {
+  const { loggingType: type, entryUnit, target, latestPrevious } = args;
+  let loadTenths: number | null = null;
+  if (type === 'weight_reps') {
+    if (target.targetLoadTenths != null) {
+      const from = target.targetUnit ?? entryUnit;
+      loadTenths = from === entryUnit ? target.targetLoadTenths : convertTenths(target.targetLoadTenths, from, entryUnit);
+    } else if (latestPrevious) {
+      loadTenths = fromSet(latestPrevious, type, entryUnit).loadTenths;
+    }
+  }
+  return {
+    loadTenths,
+    unit: entryUnit,
+    reps: type === 'seconds' ? null : target.targetReps,
+    seconds: type === 'seconds' ? target.targetSeconds : null,
+    rir: null,
+  };
+}

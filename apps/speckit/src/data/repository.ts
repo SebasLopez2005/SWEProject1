@@ -5,7 +5,7 @@
 import type { ChangeScope } from '../state/changes';
 import { isFutureDate, isValidDateString, todayLocal } from '../domain/dates';
 import { prefillAdHoc, type Prefill } from '../domain/prefill';
-import { validateActual, validateDefaultRest } from '../domain/validation';
+import { normalizeName, validateActual, validateDefaultRest, validateRoutineItem, validateRoutineName } from '../domain/validation';
 import type { Actuals, Exercise, Settings, TextScale, Unit } from '../domain/types';
 import { seedCatalog, type CatalogFile } from './catalog';
 import type { SqlDriver, SqlValue } from './driver';
@@ -23,7 +23,10 @@ import {
   type WorkoutView,
 } from './workouts';
 
+import { loadRoutines, routinePayload, type RoutineItemInput, type RoutineView } from './routines';
+
 export type { EntryView, SetView, WorkoutView } from './workouts';
+export type { RoutineItemInput, RoutineItemView, RoutineView } from './routines';
 
 export type PreviousPerformance = { workoutId: string; date: string; sets: SetView[] };
 
@@ -464,5 +467,146 @@ export class Repository {
     const recent = rows.filter((r) => r.last_used_at != null).slice(0, 10);
     const rest = rows.filter((r) => !recent.includes(r)).sort((a, b) => a.name.localeCompare(b.name));
     return [...recent, ...rest].map(mapExercise);
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Routines and planned workouts (User Story 2).
+
+  async listRoutines(): Promise<RoutineView[]> {
+    return loadRoutines(this.db, this.ownerId);
+  }
+
+  async getRoutine(id: string): Promise<RoutineView> {
+    const [r] = await loadRoutines(this.db, this.ownerId, id);
+    if (!r) throw new RepositoryError('NOT_FOUND', 'That routine no longer exists.');
+    return r;
+  }
+
+  /** FR-019, FR-020: create or replace a routine; items are stored in the given order. */
+  async saveRoutine(input: { id?: string; name: string; items: RoutineItemInput[] }): Promise<RoutineView> {
+    const name = input.name.trim();
+    const n = validateRoutineName(name);
+    if (!n.ok) throw new RepositoryError('VALIDATION', n.message, n.field);
+    if (!input.items.length) throw new RepositoryError('VALIDATION', 'Add at least one exercise.', 'items');
+    const types = new Map<string, Exercise['loggingType']>();
+    for (const [i, item] of input.items.entries()) {
+      const ex = await this.db.get<{ logging_type: Exercise['loggingType'] }>('SELECT logging_type FROM exercise WHERE id = ?', [item.exerciseId]);
+      if (!ex) throw new RepositoryError('NOT_FOUND', 'That exercise is not in the library.', 'items');
+      const v = validateRoutineItem(ex.logging_type, item);
+      if (!v.ok) throw new RepositoryError('VALIDATION', v.message, v.field, { index: i });
+      types.set(item.exerciseId, ex.logging_type);
+    }
+    const key = normalizeName(name);
+    const clash = await this.db.get<{ id: string }>('SELECT id FROM routine WHERE owner_id = ? AND name_key = ? AND id IS NOT ?', [this.ownerId, key, input.id ?? null]);
+    if (clash) throw new RepositoryError('DUPLICATE_NAME', 'You already have a routine with that name.', 'name');
+    const id = input.id ?? this.deps.uuid();
+    const now = this.deps.now();
+    return this.mutate(['routines'], async (tx) => {
+      if (input.id) {
+        const r = await tx.run('UPDATE routine SET name = ?, name_key = ?, updated_at = ? WHERE id = ? AND owner_id = ?', [name, key, now, id, this.ownerId]);
+        if (r.changes !== 1) throw new RepositoryError('NOT_FOUND', 'That routine no longer exists.');
+        await tx.run('DELETE FROM routine_item WHERE routine_id = ?', [id]);
+      } else {
+        await tx.run('INSERT INTO routine (id, owner_id, name, name_key, created_at, updated_at, revision) VALUES (?, ?, ?, ?, ?, ?, 0)', [id, this.ownerId, name, key, now, now]);
+      }
+      for (const [i, item] of input.items.entries()) {
+        const type = types.get(item.exerciseId);
+        await tx.run(
+          `INSERT INTO routine_item (id, routine_id, position, exercise_id, set_count, target_reps, target_seconds, target_load_tenths,
+             target_unit, target_rir_min, target_rir_max, rest_mode, rest_s) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            this.deps.uuid(),
+            id,
+            i + 1,
+            item.exerciseId,
+            item.setCount,
+            type === 'seconds' ? null : (item.targetReps ?? null),
+            type === 'seconds' ? (item.targetSeconds ?? null) : null,
+            type === 'weight_reps' ? (item.targetLoadTenths ?? null) : null,
+            type === 'weight_reps' && item.targetLoadTenths != null ? (item.targetUnit ?? null) : null,
+            type === 'seconds' ? null : (item.targetRirMin ?? null),
+            type === 'seconds' ? null : (item.targetRirMax ?? null),
+            item.restMode,
+            item.restMode === 'custom' ? (item.restSeconds ?? null) : null,
+          ],
+        );
+      }
+      const [view] = await loadRoutines(tx, this.ownerId, id);
+      await appendOperation(tx, this.deps, { ownerId: this.ownerId, aggregateType: 'routine', aggregateId: id, baseRevision: view.revision, payload: routinePayload(view) });
+      return view;
+    });
+  }
+
+  /** FR-019: delete a routine; workouts started from it keep their snapshot (FR-021). */
+  async deleteRoutine(id: string): Promise<void> {
+    const r = await this.getRoutine(id);
+    await this.mutate(['routines'], async (tx) => {
+      await tx.run('DELETE FROM routine WHERE id = ?', [id]);
+      await appendOperation(tx, this.deps, { ownerId: this.ownerId, aggregateType: 'routine', aggregateId: id, baseRevision: r.revision, payload: { deleted: true } });
+    });
+  }
+
+  /** FR-021, TR-01: snapshot the routine into a new active workout with pending rows. */
+  async startFromRoutine(routineId: string): Promise<WorkoutView> {
+    const routine = await this.getRoutine(routineId);
+    const active = await this.db.get<{ id: string }>("SELECT id FROM workout WHERE owner_id = ? AND state = 'active'", [this.ownerId]);
+    if (active) throw new RepositoryError('ACTIVE_EXISTS', 'Finish or discard the unfinished workout first.', undefined, { workoutId: active.id });
+    const settings = await this.getSettings();
+    const id = this.deps.uuid();
+    return this.mutate(['activeWorkout'], async (tx) => {
+      await tx.run(
+        "INSERT INTO workout (id, owner_id, workout_date, state, started_at, routine_id, routine_name, revision) VALUES (?, ?, ?, 'active', ?, ?, ?, 0)",
+        [id, this.ownerId, this.today(), this.deps.now(), routine.id, routine.name],
+      );
+      for (const item of routine.items) {
+        const entryId = this.deps.uuid();
+        await tx.run('INSERT INTO entry (id, workout_id, exercise_id, position, unit, rest_mode, rest_s, planned) VALUES (?, ?, ?, ?, ?, ?, ?, 1)', [
+          entryId,
+          id,
+          item.exercise.id,
+          item.position,
+          item.targetUnit ?? settings.unit ?? 'kg',
+          item.restMode,
+          item.restSeconds,
+        ]);
+        for (let n = 1; n <= item.setCount; n++) {
+          await tx.run(
+            `INSERT INTO set_row (id, entry_id, position, phase, state, target_reps, target_seconds, target_load_tenths, target_unit, target_rir_min, target_rir_max)
+             VALUES (?, ?, ?, 'working', 'pending', ?, ?, ?, ?, ?, ?)`,
+            [this.deps.uuid(), entryId, n, item.targetReps, item.targetSeconds, item.targetLoadTenths, item.targetUnit, item.targetRirMin, item.targetRirMax],
+          );
+        }
+        await tx.run('UPDATE exercise SET last_used_at = ? WHERE id = ?', [this.deps.now(), item.exercise.id]);
+      }
+      await this.clearUndoIn(tx);
+      return this.queueWorkout(tx, id);
+    });
+  }
+
+  private async changeSetState(setId: string, from: 'pending' | 'skipped' | 'done', to: 'pending' | 'skipped', scopes: ChangeScope[]) {
+    const row = await this.db.get<{ entry_id: string; state: string }>('SELECT entry_id, state FROM set_row WHERE id = ?', [setId]);
+    if (!row || row.state !== from) throw new RepositoryError('NOT_FOUND', 'That set has already changed.');
+    const ctx = await this.entryContext(this.db, row.entry_id);
+    return this.mutate(scopes, async (tx) => {
+      // Undo keeps the last actual values as the row's editable draft (data-model.md set_row).
+      await tx.run(`UPDATE set_row SET state = ?${from === 'done' ? ', completed_at = NULL' : ''} WHERE id = ?`, [to, setId]);
+      await this.clearUndoIn(tx);
+      return this.queueWorkout(tx, ctx.workout_id);
+    });
+  }
+
+  /** FR-022: pending → skipped. */
+  skipSet(setId: string) {
+    return this.changeSetState(setId, 'pending', 'skipped', ['activeWorkout']);
+  }
+
+  /** FR-022: skipped → pending. */
+  unskipSet(setId: string) {
+    return this.changeSetState(setId, 'skipped', 'pending', ['activeWorkout']);
+  }
+
+  /** FR-022: done → pending; the actual values stay as the editable draft. */
+  undoSet(setId: string) {
+    return this.changeSetState(setId, 'done', 'pending', ['activeWorkout', 'rest']);
   }
 }

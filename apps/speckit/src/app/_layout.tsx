@@ -36,6 +36,7 @@ function AppStack() {
           <Stack.Screen name="workout/index" options={{ title: 'Workout', headerBackTitle: 'Train' }} />
           <Stack.Screen name="workout/summary/[id]" options={{ title: 'Workout saved' }} />
           <Stack.Screen name="exercise-picker" options={{ title: 'Add exercise', presentation: 'modal' }} />
+          <Stack.Screen name="routine/[id]" options={{ title: 'Routine', headerBackTitle: 'Routines' }} />
         </Stack.Protected>
         <Stack.Protected guard={settings.unit === null}>
           <Stack.Screen name="onboarding/unit" options={{ headerShown: false }} />
