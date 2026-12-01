@@ -4,6 +4,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View } from 'react-native';
 import { SessionProvider, useSession } from '../state/session';
+import { NotificationsProvider } from '../state/notifications';
 import { SyncProvider } from '../state/sync';
 import { TextScaleContext } from '../ui/kit';
 import { colors } from '../ui/theme';
@@ -57,7 +58,9 @@ export default function RootLayout() {
       <StatusBar style="light" />
       <SessionProvider fallback={<Loading />}>
         <SyncProvider>
-          <AppStack />
+          <NotificationsProvider>
+            <AppStack />
+          </NotificationsProvider>
         </SyncProvider>
       </SessionProvider>
     </>

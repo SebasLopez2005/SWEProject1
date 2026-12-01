@@ -22,7 +22,7 @@ describe('exercise record type', () => {
   });
 
   it('still rejects unknown types and keeps the workout rules', async () => {
-    expect(await apply(cloud, userA, op({ aggregateType: 'goal' as never }))).toEqual({ status: 'rejected', reason: 'unknown_type' });
+    expect(await apply(cloud, userA, op({ aggregateType: 'nutrition' as never }))).toEqual({ status: 'rejected', reason: 'unknown_type' });
     expect(await apply(cloud, userA, op({ aggregateType: 'workout', payload: { workoutDate: '2999-01-01', state: 'finished' } }))).toEqual({
       status: 'rejected',
       reason: 'future_date',

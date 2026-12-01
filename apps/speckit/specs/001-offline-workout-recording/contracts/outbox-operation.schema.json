@@ -35,7 +35,9 @@
         "workout",
         "routine",
         "settings",
-        "exercise"
+        "exercise",
+        "goal",
+        "bodyweight"
       ]
     },
     "aggregateId": {
@@ -70,6 +72,12 @@
         },
         {
           "$ref": "#/$defs/exercise"
+        },
+        {
+          "$ref": "#/$defs/goal"
+        },
+        {
+          "$ref": "#/$defs/bodyweight"
         },
         {
           "$ref": "#/$defs/tombstone"
@@ -121,7 +129,11 @@
           "minimum": 1
         },
         "phase": {
-          "const": "working"
+          "enum": [
+            "warmup",
+            "working"
+          ],
+          "description": "P5 TR-04 adds warmup"
         },
         "state": {
           "enum": [
@@ -434,6 +446,67 @@
             "female"
           ],
           "description": "P3 TR-07A"
+        },
+        "bodyweightTarget": {
+          "description": "P5 TR-11",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "loadTenths",
+                "unit"
+              ],
+              "properties": {
+                "loadTenths": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9999
+                },
+                "unit": {
+                  "$ref": "#/$defs/unit"
+                },
+                "date": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "reminders": {
+          "description": "P5 TR-12",
+          "type": "object",
+          "required": [
+            "enabled",
+            "weekdays",
+            "time"
+          ],
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "weekdays": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 7
+              }
+            },
+            "time": {
+              "type": "string",
+              "pattern": "^[0-2][0-9]:[0-5][0-9]$"
+            }
+          }
+        },
+        "restAlert": {
+          "type": "boolean",
+          "description": "P5 TR-13"
         }
       }
     },
@@ -479,6 +552,64 @@
         },
         "everUsed": {
           "type": "boolean"
+        }
+      }
+    },
+    "goal": {
+      "type": "object",
+      "description": "P5 TR-09",
+      "required": [
+        "exerciseId",
+        "targetLoadTenths",
+        "targetUnit",
+        "minReps"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "exerciseId": {
+          "type": "string"
+        },
+        "targetLoadTenths": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9999
+        },
+        "targetUnit": {
+          "$ref": "#/$defs/unit"
+        },
+        "minReps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 999
+        },
+        "deadline": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "bodyweight": {
+      "type": "object",
+      "description": "P5 TR-11",
+      "required": [
+        "date",
+        "loadTenths",
+        "unit"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "type": "string"
+        },
+        "loadTenths": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9999
+        },
+        "unit": {
+          "$ref": "#/$defs/unit"
         }
       }
     }

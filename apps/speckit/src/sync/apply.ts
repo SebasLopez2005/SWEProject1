@@ -2,6 +2,8 @@
 // transactions; the repository remains the only writer during normal use (plan.md).
 import type { SqlDriver } from '../data/driver';
 import { normalizeName } from '../domain/validation';
+import { applyBodyweight, applyGoal, parseDays } from '../data/p5';
+import type { Unit } from '../domain/types';
 import type { SyncAggregateType } from './types';
 
 type Uuid = () => string;
@@ -19,6 +21,7 @@ export class ApplyError extends Error {
 type SetPayload = {
   id: string;
   position: number;
+  phase?: 'warmup' | 'working';
   state: 'pending' | 'done' | 'skipped';
   targetReps?: number | null;
   targetSeconds?: number | null;
@@ -67,7 +70,16 @@ export type RoutinePayload = {
     restSeconds?: number | null;
   }[];
 };
-export type SettingsPayload = { unit: string | null; showEquivalent: boolean; textScale: number; defaultRestSeconds: number; bodyFigure?: string };
+export type SettingsPayload = {
+  unit: string | null;
+  showEquivalent: boolean;
+  textScale: number;
+  defaultRestSeconds: number;
+  bodyFigure?: string;
+  bodyweightTarget?: { loadTenths: number; unit: Unit; date?: string | null } | null;
+  reminders?: { enabled: boolean; weekdays: number[]; time: string };
+  restAlert?: boolean;
+};
 export type ExercisePayload = {
   name: string;
   loggingType: 'weight_reps' | 'reps' | 'seconds';
@@ -110,9 +122,9 @@ export async function applyWorkout(tx: SqlDriver, owner: string, id: string, p: 
       await tx.run(
         `INSERT INTO set_row (id, entry_id, position, phase, state, target_reps, target_seconds, target_load_tenths, target_unit,
            target_rir_min, target_rir_max, actual_load_tenths, actual_unit, actual_reps, actual_seconds, actual_rir, completed_at)
-         VALUES (?, ?, ?, 'working', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
-          s.id, e.id, s.position, s.state, n(s.targetReps), n(s.targetSeconds), n(s.targetLoadTenths), n(s.targetUnit),
+          s.id, e.id, s.position, s.phase === 'warmup' ? 'warmup' : 'working', s.state, n(s.targetReps), n(s.targetSeconds), n(s.targetLoadTenths), n(s.targetUnit),
           n(s.targetRirMin), n(s.targetRirMax), n(s.actualLoadTenths), n(s.actualUnit), n(s.actualReps), n(s.actualSeconds),
           n(s.actualRir), n(s.completedAt),
         ],
@@ -147,11 +159,21 @@ export async function applyRoutine(tx: SqlDriver, owner: string, id: string, p: 
 }
 
 export async function applySettings(tx: SqlDriver, owner: string, p: SettingsPayload) {
+  const t = p.bodyweightTarget ?? null;
+  const r = p.reminders ?? { enabled: false, weekdays: [], time: '18:00' };
   await tx.run(
-    `INSERT INTO settings (owner_id, unit, show_equivalent, text_scale, default_rest_s, body_figure) VALUES (?, ?, ?, ?, ?, ?)
+    `INSERT INTO settings (owner_id, unit, show_equivalent, text_scale, default_rest_s, body_figure, bw_target_tenths, bw_target_unit, bw_target_date,
+       reminders_enabled, reminder_days, reminder_time, rest_alert) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (owner_id) DO UPDATE SET unit = excluded.unit, show_equivalent = excluded.show_equivalent,
-       text_scale = excluded.text_scale, default_rest_s = excluded.default_rest_s, body_figure = excluded.body_figure`,
-    [owner, p.unit, p.showEquivalent ? 1 : 0, p.textScale, p.defaultRestSeconds, p.bodyFigure === 'female' ? 'female' : 'male'],
+       text_scale = excluded.text_scale, default_rest_s = excluded.default_rest_s, body_figure = excluded.body_figure,
+       bw_target_tenths = excluded.bw_target_tenths, bw_target_unit = excluded.bw_target_unit, bw_target_date = excluded.bw_target_date,
+       reminders_enabled = excluded.reminders_enabled, reminder_days = excluded.reminder_days, reminder_time = excluded.reminder_time,
+       rest_alert = excluded.rest_alert`,
+    [
+      owner, p.unit, p.showEquivalent ? 1 : 0, p.textScale, p.defaultRestSeconds, p.bodyFigure === 'female' ? 'female' : 'male',
+      t?.loadTenths ?? null, t?.unit ?? null, t?.date ?? null, r.enabled ? 1 : 0, JSON.stringify(parseDays(JSON.stringify(r.weekdays ?? []))),
+      /^[0-2][0-9]:[0-5][0-9]$/.test(r.time) ? r.time : '18:00', p.restAlert ? 1 : 0,
+    ],
   );
 }
 
@@ -196,12 +218,20 @@ export async function applyRemote(
     // Used exercises are archived, never deleted (FW-13); a tombstone only removes an unused one.
     if (deleted || !payload) await tx.run('DELETE FROM exercise WHERE id = ? AND owner_id = ? AND custom = 1 AND ever_used = 0', [id, owner]);
     else await applyExercise(tx, owner, id, payload as unknown as ExercisePayload);
+  } else if (type === 'goal') {
+    if (deleted || !payload) await tx.run('DELETE FROM goal WHERE id = ? AND owner_id = ?', [id, owner]);
+    else await applyGoal(tx, owner, id, payload as unknown as Parameters<typeof applyGoal>[3], now);
+  } else if (type === 'bodyweight') {
+    if (deleted || !payload) await tx.run('DELETE FROM bodyweight WHERE id = ? AND owner_id = ?', [id, owner]);
+    else await applyBodyweight(tx, owner, id, payload as unknown as { date: string; loadTenths: number; unit: Unit }, now);
   }
 }
 
-export const SCOPES_FOR: Record<SyncAggregateType, ('activeWorkout' | 'finishedWorkouts' | 'routines' | 'settings' | 'exercises')[]> = {
+export const SCOPES_FOR: Record<SyncAggregateType, ('activeWorkout' | 'finishedWorkouts' | 'routines' | 'settings' | 'exercises' | 'goals' | 'bodyweight')[]> = {
   workout: ['activeWorkout', 'finishedWorkouts', 'exercises'],
   routine: ['routines'],
   settings: ['settings'],
-  exercise: ['exercises', 'finishedWorkouts', 'routines'],
+  exercise: ['exercises', 'finishedWorkouts', 'routines', 'goals'],
+  goal: ['goals'],
+  bodyweight: ['bodyweight'],
 };

@@ -59,6 +59,11 @@ export async function claimDeviceData(
 
     await tx.run('UPDATE workout SET owner_id = ? WHERE owner_id = ?', [accountId, DEVICE_OWNER]);
     await tx.run('UPDATE routine SET owner_id = ? WHERE owner_id = ?', [accountId, DEVICE_OWNER]);
+    // Custom exercises were missing here since P3 (found in P5): they stayed on the device owner
+    // and disappeared from owner-scoped search after sign-in.
+    await tx.run('UPDATE exercise SET owner_id = ? WHERE owner_id = ? AND custom = 1', [accountId, DEVICE_OWNER]);
+    await tx.run('UPDATE goal SET owner_id = ? WHERE owner_id = ?', [accountId, DEVICE_OWNER]);
+    await tx.run('UPDATE bodyweight SET owner_id = ? WHERE owner_id = ?', [accountId, DEVICE_OWNER]);
 
     const accountSettings = await tx.get('SELECT 1 FROM settings WHERE owner_id = ?', [accountId]);
     // Only a brand-new account takes this phone's settings; an existing account keeps its own,
@@ -123,6 +128,9 @@ export async function signOutLocal(db: SqlDriver, opts: { discard?: boolean } = 
     if (unsynced > 0) {
       await tx.run('DELETE FROM workout WHERE owner_id = ?', [owner]);
       await tx.run('DELETE FROM routine WHERE owner_id = ?', [owner]);
+      await tx.run('DELETE FROM goal WHERE owner_id = ?', [owner]);
+      await tx.run('DELETE FROM bodyweight WHERE owner_id = ?', [owner]);
+      await tx.run('DELETE FROM exercise WHERE owner_id = ? AND custom = 1', [owner]);
       await tx.run('DELETE FROM outbox WHERE owner_id = ?', [owner]);
       await tx.run('DELETE FROM sync_conflict WHERE owner_id = ?', [owner]);
       await tx.run('DELETE FROM sync_record WHERE owner_id = ?', [owner]);

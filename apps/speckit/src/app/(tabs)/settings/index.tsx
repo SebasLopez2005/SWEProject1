@@ -69,6 +69,18 @@ export default function SettingsScreen() {
         <ListRow title="Progress" subtitle="Each exercise over time and weekly volume" onPress={() => router.push('/settings/progress' as Href)} />
         <ListRow title="Muscle map" subtitle="Where you trained, from your sets" onPress={() => router.push('/settings/muscles' as Href)} />
         <ListRow title="Monthly report" subtitle="Sessions, sets, volume and new bests" onPress={() => router.push('/settings/report' as Href)} />
+        <ListRow title="Goals" subtitle="Target loads for your lifts" onPress={() => router.push('/settings/goals' as Href)} />
+        <ListRow title="Bodyweight" subtitle="Optional log and trend" onPress={() => router.push('/settings/bodyweight' as Href)} />
+      </Group>
+
+      <SectionHeader title="Your data and alerts" />
+      <Group>
+        <ListRow title="Export my data" subtitle="CSV files through the share sheet" onPress={() => router.push('/settings/export' as Href)} />
+        <ListRow
+          title="Reminders"
+          subtitle={settings.reminders.enabled ? `${settings.reminders.weekdays.length} ${settings.reminders.weekdays.length === 1 ? 'day' : 'days'} a week` : 'Off'}
+          onPress={() => router.push('/settings/reminders' as Href)}
+        />
       </Group>
 
       <SectionHeader title="Account" />

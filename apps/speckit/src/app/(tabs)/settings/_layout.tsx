@@ -24,6 +24,11 @@ export default function SettingsStack() {
       <Stack.Screen name="progress" options={{ title: 'Progress', headerLargeTitle: false, headerBackTitle: 'Profile' }} />
       <Stack.Screen name="muscles" options={{ title: 'Muscle map', headerLargeTitle: false, headerBackTitle: 'Profile' }} />
       <Stack.Screen name="report" options={{ title: 'Monthly report', headerLargeTitle: false, headerBackTitle: 'Profile' }} />
+      <Stack.Screen name="goals" options={{ title: 'Goals', headerLargeTitle: false, headerBackTitle: 'Profile' }} />
+      <Stack.Screen name="goal-edit" options={{ title: 'Goal', headerLargeTitle: false, headerBackTitle: 'Goals' }} />
+      <Stack.Screen name="bodyweight" options={{ title: 'Bodyweight', headerLargeTitle: false, headerBackTitle: 'Profile' }} />
+      <Stack.Screen name="export" options={{ title: 'Export my data', headerLargeTitle: false, headerBackTitle: 'Profile' }} />
+      <Stack.Screen name="reminders" options={{ title: 'Reminders', headerLargeTitle: false, headerBackTitle: 'Profile' }} />
     </Stack>
   );
 }

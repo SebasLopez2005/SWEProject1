@@ -2,7 +2,7 @@
 // pull the account's feed (R17), with conflicts kept for the lifter (contracts/sync-gateway.md).
 import type { SqlDriver } from '../data/driver';
 import { appendOperation, type OutboxDeps } from '../data/outbox';
-import { loadRoutines, routinePayload } from '../data/routines';
+import { snapshotPayload } from '../data/p5';
 import { loadWorkout, workoutPayload } from '../data/workouts';
 import type { ChangeScope } from '../state/changes';
 import { applyRemote, ApplyError, SCOPES_FOR } from './apply';
@@ -310,17 +310,8 @@ export class SyncEngine {
       } else {
         await tx.run('DELETE FROM outbox WHERE owner_id = ? AND aggregate_type = ? AND aggregate_id = ?', [this.ownerId, type, id]);
         await setServerRevision(tx, this.ownerId, type, id, c.remoteRevision ?? 0);
-        let payload: Record<string, unknown> | null = null;
-        if (type === 'routine') {
-          const [r] = await loadRoutines(tx, this.ownerId, id);
-          payload = r ? routinePayload(r) : { deleted: true };
-        } else {
-          const s = await tx.get<{ unit: string | null; show_equivalent: number; text_scale: number; default_rest_s: number }>(
-            'SELECT unit, show_equivalent, text_scale, default_rest_s FROM settings WHERE owner_id = ?',
-            [this.ownerId],
-          );
-          if (s) payload = { unit: s.unit, showEquivalent: s.show_equivalent === 1, textScale: s.text_scale, defaultRestSeconds: s.default_rest_s };
-        }
+        // One snapshot builder for every record type (the old branch sent exercises a settings payload).
+        const payload = await snapshotPayload(tx, this.ownerId, type, id);
         if (payload) await appendOperation(tx, this.deps, { ownerId: this.ownerId, aggregateType: type, aggregateId: id, baseRevision: c.remoteRevision ?? 0, payload });
       }
       await deleteConflict(tx, this.ownerId, type, id);
