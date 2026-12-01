@@ -592,8 +592,9 @@ export class Repository {
   ): Promise<{ workout: WorkoutView; droppedEntries: string[]; skippedCount: number }> {
     const w = await this.requireWorkout(this.db, workoutId);
     if (w.state !== 'active') throw new RepositoryError('VALIDATION', 'This workout is already finished.', 'workout');
-    const done = w.entries.reduce((n, e) => n + e.sets.filter((s) => s.state === 'done').length, 0);
-    if (done === 0) throw new RepositoryError('NOTHING_RECORDED', 'Record at least one set, or discard the workout.');
+    // P5: warm-ups alone do not make a workout (a finished workout keeps a working set, R43).
+    const done = w.entries.reduce((n, e) => n + e.sets.filter((s) => s.state === 'done' && s.phase === 'working').length, 0);
+    if (done === 0) throw new RepositoryError('NOTHING_RECORDED', 'Record at least one working set, or discard the workout.');
     const pending = w.entries.reduce((n, e) => n + e.sets.filter((s) => s.state === 'pending').length, 0);
     if (pending > 0 && !opts.confirmSkips) {
       throw new RepositoryError('NEEDS_CONFIRMATION', `${pending} planned sets will be saved as skipped.`, undefined, { pending });
@@ -849,7 +850,7 @@ export class Repository {
     const w = await this.requireWorkout(this.db, workoutId);
     if (w.state !== 'finished') throw new RepositoryError('VALIDATION', 'Finish the workout before saving it as a routine.', 'workout');
     return w.entries
-      .map((e) => ({ e, done: e.sets.filter((s) => s.state === 'done') }))
+      .map((e) => ({ e, done: e.sets.filter((s) => s.state === 'done' && s.phase === 'working') }))
       .filter(({ done }) => done.length > 0)
       .map(({ e, done }) => {
         const last = done[done.length - 1];

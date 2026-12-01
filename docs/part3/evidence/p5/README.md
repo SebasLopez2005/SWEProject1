@@ -7,7 +7,7 @@ Dec 1 2026.
 ## Automated checks
 
 - `npm run typecheck` and `npm run lint` are clean.
-- `npm test`: 42 files, 205 tests (+19 in P5).
+- `npm test`: 42 files, 206 tests (+20 in P5).
 
 | Test file | Covers |
 | --- | --- |
@@ -28,9 +28,12 @@ Dec 1 2026.
 | 4 | Export the last 30 days, sets and reports; share, then cancel | Pass. 280 set rows (unique) and 2 monthly rows. The share sheet opened; cancelling showed "sets.csv was not shared." The files read back with Python's `csv` module. | `04`, `05`, `06`, `sample-sets.csv`, `sample-monthly.csv` |
 | 5 | Reminders on, Sunday then Thursday at 18:00 | Pass. The system prompt was shown once and allowed. `device_state.notification_ids` held one request for Sunday, then two (Sunday and Thursday); the Sunday request was replaced, not added twice. | `07`, `08` |
 | 6 | Rest alert on; record a working set; Skip | Pass. A rest request id was stored when the countdown started and removed on Skip. | `10-working-set-rest.png` |
+| 6b | Rest alert while the app is in the background; tap it | Pass. The banner "Rest is over" appeared on the Home screen at the end of the countdown, and tapping it opened the workout showing "Rest done" (TR-13 notification half). | `11-rest-over-notification.png`, `12-notification-opens-workout.png` |
 | 7 | Warm-up 40 kg × 10, then a working set | Pass. The row is labelled W, no rest started, and the working set is still numbered 1 with "Last time" prefill. | `09-warmup-no-rest.png` |
 
 ## Defects found and fixed in P5
+
+- **Warm-ups counted as working sets:** the summary's "Save as routine" preview counted the warm-up as a working set (3 × 6 instead of 2 × 6), and a workout with only warm-ups could be finished. Both now count working sets only, with a test. Evidence: `13-summary-warmup.png` (the summary shows 2 sets + 1 warm-up and 900 kg).
 
 - **P3 sync defect:** claiming device data at sign-in did not re-own custom exercises, so they
   vanished from search after sign-in. The claim now re-owns them along with goals and

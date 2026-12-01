@@ -53,3 +53,20 @@ describe('warm-up sets', () => {
     await expect(repo.deleteSet(working.id)).rejects.toMatchObject({ code: 'LAST_SET' });
   });
 });
+
+describe('warm-ups at finish and save-as-routine', () => {
+  it('a warm-up alone cannot finish a workout, and routines copy working sets only', async () => {
+    const { repo } = await openRepo();
+    await repo.updateSettings({ unit: 'kg' });
+    const w = await repo.startWorkout({ date: '2026-11-28' });
+    const e = (await repo.addEntry(w.id, 'ex-bench')).entries[0].id;
+    const v = await repo.addWarmupSet(e);
+    await repo.recordSet(e, v.entries[0].sets[0].id, { loadTenths: 400, unit: 'kg', reps: 10 });
+    await expect(repo.finishWorkout(w.id)).rejects.toMatchObject({ code: 'NOTHING_RECORDED' });
+    await repo.recordSet(e, null, { loadTenths: 750, unit: 'kg', reps: 6 });
+    await repo.recordSet(e, null, { loadTenths: 750, unit: 'kg', reps: 6 });
+    await repo.finishWorkout(w.id);
+    const [item] = await repo.previewRoutineFromWorkout(w.id, { useResultsAsTargets: true });
+    expect(item).toMatchObject({ setCount: 2, targetReps: 6, targetLoadTenths: 750 });
+  });
+});

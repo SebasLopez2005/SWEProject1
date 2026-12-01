@@ -27,7 +27,7 @@ on the simulator and save evidence under docs/part3/evidence/p5.
 | T418–T420 | `addWarmupSet`, phase-aware queries everywhere working sets are counted, W labels, and the summary shows warm-ups separately. |
 | T421 | Simulator run with 10 screenshots and two sample CSV files. |
 
-Result: 205 tests pass and 21 of 21 tasks are done.
+Result: 206 tests pass and 21 of 21 tasks are done.
 
 ## Defects found on the way (fixed in this PR)
 
