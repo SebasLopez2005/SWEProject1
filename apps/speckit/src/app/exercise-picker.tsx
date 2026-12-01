@@ -47,7 +47,7 @@ export default function ExercisePicker() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.canvas }}>
-      <Stack.Screen options={{ title: 'Add exercise', presentation: 'modal' }} />
+      <Stack.Screen options={{ title: workoutId ? 'Add exercise' : 'Choose exercise', presentation: 'modal' }} />
       <View style={{ padding: space.lg, paddingBottom: space.sm, gap: space.sm }}>
         <TextInput
           value={text}
@@ -118,7 +118,7 @@ export default function ExercisePicker() {
           </View>
         }
         renderItem={({ item }) => (
-          <ExerciseRow item={item} actionLabel="Add" onPress={() => void pick(item)} onInfo={() => router.push(`/exercise/${item.id}` as Href)} />
+          <ExerciseRow item={item} actionLabel={workoutId ? 'Add' : 'Choose'} onPress={() => void pick(item)} onInfo={() => router.push(`/exercise/${item.id}` as Href)} />
         )}
       />
     </View>

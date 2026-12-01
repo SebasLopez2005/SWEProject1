@@ -58,7 +58,7 @@ export default function EditExercise() {
         <TextInput
           value={name}
           onChangeText={setName}
-          placeholder="Name, e.g. Ring Dips"
+          placeholder="Name, e.g. Tempo Goblet Squat"
           placeholderTextColor={colors.faint}
           maxLength={60}
           keyboardAppearance="dark"

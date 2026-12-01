@@ -128,6 +128,22 @@ export default function SettingsScreen() {
         </AppText>
       </Card>
 
+      <SectionHeader title="Body figure" />
+      <Card>
+        <Segmented
+          accessibilityLabel="Body figure used for muscle diagrams"
+          options={[
+            { value: 'male', label: 'Male' },
+            { value: 'female', label: 'Female' },
+          ]}
+          value={settings.bodyFigure}
+          onChange={(b) => save({ bodyFigure: b })}
+        />
+        <AppText variant="secondary" color={colors.muted}>
+          Used for the muscle diagrams in exercise guides.
+        </AppText>
+      </Card>
+
       <SectionHeader title="Text size" />
       <Card>
         {/* A stepper, not a 5-way picker: the picker's labels wrapped at 200 % (found during T072). */}
@@ -178,7 +194,7 @@ export default function SettingsScreen() {
       ) : null}
 
       <AppText variant="caption" color={colors.faint}>
-        Saved on this phone. No account is needed in this version.
+        Everything is saved on this phone first. An account is optional and only adds backup and sync.
       </AppText>
     </Screen>
   );

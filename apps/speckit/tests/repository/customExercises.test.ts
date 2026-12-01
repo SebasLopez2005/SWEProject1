@@ -1,6 +1,6 @@
 // T217 — custom exercises (FR-309–FR-313, SC-304).
 import { describe, expect, it } from 'vitest';
-import { openRepo } from '../helpers';
+import { openRepo, tempDbPath } from '../helpers';
 import { validateOperation } from '../schema';
 
 async function ready() {
@@ -66,5 +66,27 @@ describe('custom exercises', () => {
     );
     expect(await repo.searchExercises({ text: 'secret' })).toEqual([]);
     await expect(repo.getExercise('other-x')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+});
+
+describe('migration v5', () => {
+  it('repairs a v4 database whose outbox still has the old type check', async () => {
+    const path = tempDbPath();
+    const first = await openRepo(path);
+    // Simulate a development database that reached v4 before the outbox rebuild existed.
+    await first.driver.exec(`
+      DROP TABLE outbox;
+      CREATE TABLE outbox (
+        operation_id TEXT PRIMARY KEY, local_seq INTEGER NOT NULL, owner_id TEXT NOT NULL,
+        aggregate_type TEXT NOT NULL CHECK (aggregate_type IN ('workout', 'routine', 'settings')),
+        aggregate_id TEXT NOT NULL, base_revision INTEGER NOT NULL DEFAULT 0, schema_version INTEGER NOT NULL,
+        timezone TEXT NOT NULL, payload TEXT NOT NULL, created_at INTEGER NOT NULL);
+      CREATE UNIQUE INDEX outbox_seq ON outbox (owner_id, local_seq);
+      PRAGMA user_version = 4;
+    `);
+    await first.driver.close();
+    const { repo } = await openRepo(path);
+    const ex = await repo.saveCustomExercise({ name: 'Gymnastic Ring Dips', loggingType: 'reps', primaryMuscles: ['chest'] });
+    expect(ex.custom).toBe(true);
   });
 });

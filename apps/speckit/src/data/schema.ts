@@ -228,7 +228,30 @@ CREATE UNIQUE INDEX outbox_seq ON outbox (owner_id, local_seq);
 CREATE INDEX outbox_aggregate ON outbox (owner_id, aggregate_type, aggregate_id, local_seq);
 `;
 
-const MIGRATIONS: readonly string[] = [V1, V2, V3, V4];
+// v5 — repeat the v4 outbox rebuild. Development databases that reached v4 before the rebuild
+// was added kept the old type check, which refused exercise operations (found on the simulator
+// during P3 verification). Rebuilding again is harmless on databases that are already correct.
+const V5 = `
+CREATE TABLE outbox_v5 (
+  operation_id TEXT PRIMARY KEY,
+  local_seq INTEGER NOT NULL,
+  owner_id TEXT NOT NULL,
+  aggregate_type TEXT NOT NULL,
+  aggregate_id TEXT NOT NULL,
+  base_revision INTEGER NOT NULL DEFAULT 0,
+  schema_version INTEGER NOT NULL,
+  timezone TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+INSERT INTO outbox_v5 SELECT operation_id, local_seq, owner_id, aggregate_type, aggregate_id, base_revision, schema_version, timezone, payload, created_at FROM outbox;
+DROP TABLE outbox;
+ALTER TABLE outbox_v5 RENAME TO outbox;
+CREATE UNIQUE INDEX outbox_seq ON outbox (owner_id, local_seq);
+CREATE INDEX outbox_aggregate ON outbox (owner_id, aggregate_type, aggregate_id, local_seq);
+`;
+
+const MIGRATIONS: readonly string[] = [V1, V2, V3, V4, V5];
 
 export async function migrate(driver: SqlDriver): Promise<void> {
   const row = await driver.get<{ user_version: number }>('PRAGMA user_version');

@@ -34,7 +34,8 @@ function describeSet(
   return `${s.actualSeconds} s`;
 }
 
-export function EntryCard({ workoutId, entry, onChanged }: { workoutId: string; entry: EntryView; onChanged: () => void }) {
+export function EntryCard({ workoutId, entry, onChanged, finished = false }: { workoutId: string; entry: EntryView; onChanged: () => void; finished?: boolean }) {
+  const undoNote = finished ? 'This cannot be undone.' : 'You can undo right after.';
   const { repo, settings } = useSession();
   const [previous, setPrevious] = useState<PreviousPerformance | null | undefined>(undefined);
   const [suggestion, setSuggestion] = useState<RowValues | undefined>(undefined);
@@ -109,13 +110,13 @@ export function EntryCard({ workoutId, entry, onChanged }: { workoutId: string; 
   const removeEntry = () =>
     confirm(
       `Remove ${entry.exercise.name}?`,
-      doneCount ? `Its ${doneCount} recorded ${doneCount === 1 ? 'set' : 'sets'} will be removed. You can undo right after.` : 'You can undo right after.',
+      doneCount ? `Its ${doneCount} recorded ${doneCount === 1 ? 'set' : 'sets'} will be removed. ${undoNote}` : undoNote,
       'Remove',
       () => act(() => repo.deleteEntry(entry.id)),
     );
 
   const deleteSet = (setId: string, n: number) =>
-    confirm(`Delete set ${n}?`, 'You can undo right after.', 'Delete', () => act(() => repo.deleteSet(setId)));
+    confirm(`Delete set ${n}?`, undoNote, 'Delete', () => act(() => repo.deleteSet(setId)));
 
   return (
     <Card>

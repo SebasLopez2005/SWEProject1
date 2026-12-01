@@ -39,7 +39,7 @@ export default function EditWorkout() {
         </AppText>
       </Card>
       {w.entries.map((e) => (
-        <EntryCard key={e.id} workoutId={w.id} entry={e} onChanged={() => void reload()} />
+        <EntryCard key={e.id} workoutId={w.id} entry={e} onChanged={() => void reload()} finished />
       ))}
       <Button title="Add exercise" variant="secondary" onPress={() => router.push({ pathname: '/exercise-picker', params: { workoutId: w.id } })} />
       <Button title="Done" onPress={() => router.back()} style={{ marginTop: space.md }} />
