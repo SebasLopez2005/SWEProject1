@@ -39,3 +39,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Supabase values live in .env (never committed); .env.example has placeholders only.
+.env
