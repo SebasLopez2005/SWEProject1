@@ -42,7 +42,7 @@ Feature slices follow constitution Principle VII (P1 → P5).
 
 | Slice | Spec | Prompt | Requirements | State |
 | --- | --- | --- | --- | --- |
-| P1 Offline workout recording | [`specs/001-offline-workout-recording/spec.md`](../../apps/speckit/specs/001-offline-workout-recording/spec.md) | [03](prompts/03-spec-p1-workout-recording.md) | FW-01–08, FW-10, FW-11, FW-25–31, TR-01–03, BL-06 | Clarified (5 questions, [04](prompts/04-clarify-p1.md)); plan next |
+| P1 Offline workout recording | [`specs/001-offline-workout-recording/spec.md`](../../apps/speckit/specs/001-offline-workout-recording/spec.md) | [03](prompts/03-spec-p1-workout-recording.md) | FW-01–08, FW-10, FW-11, FW-25–31, TR-01–03, BL-06 | Clarified (5 questions, [04](prompts/04-clarify-p1.md)); planned ([05](prompts/05-plan-p1.md)) |
 
 **P1, first generation.** The prompt listed each requirement ID with its meaning, the
 `CONTRACTS.md` validation limits, and what belongs to later slices. The spec has five
@@ -61,7 +61,27 @@ can reassign ownership once.
 
 ## 4. Plans
 
-To be completed.
+| Slice | Plan | Prompt | Constitution Check |
+| --- | --- | --- | --- |
+| P1 | [`plan.md`](../../apps/speckit/specs/001-offline-workout-recording/plan.md) | [05](prompts/05-plan-p1.md) | 7/7 pass before and after design |
+
+**P1 plan.** One Expo SDK 58 project in `apps/speckit` with four layers: routes, pure domain
+rules, a data layer behind a `SqlDriver` port, and a small UI kit. The key choices and why:
+
+- **Same SQL in tests.** The repository runs on `expo-sqlite` in the app and on Node's built-in
+  `node:sqlite` in Vitest, so the durability rules are tested automatically (Constitution VI).
+- **Outbox from day one.** Each confirmed change writes an immutable snapshot that matches a JSON
+  Schema; P2 only adds an uploader. Rows carry `owner_id = device`, which P2 hands to the first
+  account (clarification 2).
+- **Exact weights.** Integer tenths in the entered unit, converted only for display
+  (Constitution IV).
+- **No lag.** Scoped change events instead of reloading every screen (UI-05), a lesson from the
+  Part 2 apps.
+- **Verified assumptions.** Versions came from npm, and the two key APIs were confirmed in the
+  published packages before the plan relied on them.
+
+The raw template from `setup-plan.sh` is committed separately, so the PR diff shows everything
+the plan filled in.
 
 ## 5. Task samples
 

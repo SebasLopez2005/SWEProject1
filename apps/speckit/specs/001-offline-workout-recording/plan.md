@@ -1,113 +1,122 @@
-# Implementation Plan: [FEATURE]
+# Implementation Plan: Offline Workout Recording
 
-**Branch**: `[###-feature-name]` | **Date**: [DATE] | **Spec**: [link]
+**Branch**: `speckit/06-plan-p1` | **Date**: 2026-11-30 | **Spec**: [spec.md](spec.md)
 
-**Input**: Feature specification from `/specs/[###-feature-name]/spec.md`
-
-**Note**: This template is filled in by the `/speckit-plan` command; its definition describes the execution workflow.
+**Input**: Feature specification from `/specs/001-offline-workout-recording/spec.md`
 
 ## Summary
 
-[Extract from feature spec: primary requirement + technical approach from research]
+Build the P1 slice as a new Expo app in `apps/speckit`: a lifter records ad hoc or planned
+workouts fully offline, with inline set rows, previous performance, routines with targets, an
+in-app rest countdown, resume after force-close, kg/lb handling and text up to 200 %. All data
+lives in an on-device SQLite database; each confirmed change is one transaction that writes the
+records and an immutable outbox snapshot, so P2 can upload it later and hand the device profile
+to the first account (clarification 2). The catalog is the pinned Free Exercise DB, bundled and
+seeded on first launch. Details: [research.md](research.md), [data-model.md](data-model.md),
+[contracts/](contracts), [quickstart.md](quickstart.md).
 
 ## Technical Context
 
-<!--
-  ACTION REQUIRED: Replace the content in this section with the technical details
-  for the project. The structure here is presented in advisory capacity to guide
-  the iteration process.
--->
+**Language/Version**: TypeScript (strict), version pinned by the Expo SDK 58 template; Node 26
+for scripts and tests.
 
-**Language/Version**: [e.g., Python 3.11, Swift 5.9, Rust 1.75 or NEEDS CLARIFICATION]
+**Primary Dependencies**: Expo SDK 58 (React Native 0.88, React 19.3), Expo Router 58 (native
+tabs, native stack), expo-sqlite, expo-crypto, expo-glass-effect, expo-haptics. Versions installed
+with `npx expo install`.
 
-**Primary Dependencies**: [e.g., FastAPI, UIKit, LLVM or NEEDS CLARIFICATION]
+**Storage**: on-device SQLite (WAL, foreign keys) per research R2; no server in P1.
 
-**Storage**: [if applicable, e.g., PostgreSQL, CoreData, files or N/A]
+**Testing**: Vitest for domain and repository (repository on `node:sqlite` with the device SQL,
+research R3); manual simulator scenarios from `quickstart.md` with screenshots.
 
-**Testing**: [e.g., pytest, XCTest, cargo test or NEEDS CLARIFICATION]
+**Target Platform**: iOS 26 on iPhone (simulator iPhone 17 Pro for verification); source stays
+Android-compatible.
 
-**Target Platform**: [e.g., Linux server, iOS 15+, WASM or NEEDS CLARIFICATION]
+**Project Type**: mobile app (single Expo project, no backend in this slice).
 
-**Project Type**: [e.g., library/cli/web-service/mobile-app/compiler/desktop-app or NEEDS CLARIFICATION]
+**Performance Goals**: recording a prefilled set shows as done in under 0.5 s with 30 finished
+workouts stored (SC-003); no screen reloads that does not read the changed scope (FR-033).
 
-**Performance Goals**: [domain-specific, e.g., 1000 req/s, 10k lines/sec, 60 fps or NEEDS CLARIFICATION]
+**Constraints**: works with no network from first launch (FR-017); confirmed data survives
+force-quit (FR-014, SC-002); usable at 200 % text (SC-006); dark round 2 look (UI-01, UI-02).
 
-**Constraints**: [domain-specific, e.g., <200ms p95, <100MB memory, offline-capable or NEEDS CLARIFICATION]
-
-**Scale/Scope**: [domain-specific, e.g., 10k users, 1M LOC, 50 screens or NEEDS CLARIFICATION]
+**Scale/Scope**: one device profile; about 876 catalog exercises; hundreds of workouts. Eight
+routes ([contracts/screens.md](contracts/screens.md)).
 
 ## Constitution Check
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-[Gates determined based on constitution file]
+| Principle | Gate | Pre-research | Post-design |
+| --- | --- | --- | --- |
+| I. Design is the baseline | Every decision cites an FR/FW/TR ID; catalog pinned | Pass: spec cites all IDs | Pass: data model and contracts cite FR IDs; R6 pins revision and SHA-256 |
+| II. Offline-first durability | One transaction for record + outbox; confirm after commit; resume | Pass: FR-012–FR-014 | Pass: R2, repository contract, outbox schema; `STORAGE` error keeps values |
+| III. Owner isolation and server integrity | No server writes; secrets absent; owner model ready for RLS | Pass: no backend in P1 | Pass: `owner_id` on owned rows; outbox carries operation ID and base revision for idempotent upload in P2; no keys needed |
+| IV. Exact units and dates | Stored as entered; 2.20462; `YYYY-MM-DD`; one source of truth | Pass: FR-028–FR-031 | Pass: R7 integer tenths + unit; previous performance and summaries read the same tables |
+| V. Fast, native, accessible | Inline rows; UI-04 density; scoped reloads; 200 % text | Pass: FR-003, FR-032, FR-033 | Pass: R9 scoped events, R10 text scale, screens contract row layout |
+| VI. Verified before claimed | Test tasks for domain, repository; simulator checks | Pass | Pass: R3 node:sqlite adapter; quickstart scenarios 1–10 |
+| VII. From scratch, priority slices | No code from Part 2 apps; P1 only | Pass | Pass: new project in `apps/speckit`; nothing imported from `apps/claude` or `apps/chatgpt` |
+
+No violations; Complexity Tracking is empty.
 
 ## Project Structure
 
 ### Documentation (this feature)
 
 ```text
-specs/[###-feature]/
-├── plan.md              # This file (/speckit-plan command output)
-├── research.md          # Phase 0 output (/speckit-plan command)
-├── data-model.md        # Phase 1 output (/speckit-plan command)
-├── quickstart.md        # Phase 1 output (/speckit-plan command)
-├── contracts/           # Phase 1 output (/speckit-plan command)
-└── tasks.md             # Phase 2 output (/speckit-tasks command - NOT created by /speckit-plan)
+specs/001-offline-workout-recording/
+├── plan.md
+├── research.md
+├── data-model.md
+├── quickstart.md
+├── contracts/
+│   ├── repository.md
+│   ├── outbox-operation.schema.json
+│   └── screens.md
+├── checklists/requirements.md
+└── tasks.md             # next: /speckit-tasks
 ```
 
-### Source Code (repository root)
-<!--
-  ACTION REQUIRED: Replace the placeholder tree below with the concrete layout
-  for this feature. Delete unused options and expand the chosen structure with
-  real paths (e.g., apps/admin, packages/something). The delivered plan must
-  not include Option labels.
--->
+### Source Code (`apps/speckit`)
 
 ```text
-# [REMOVE IF UNUSED] Option 1: Single project (DEFAULT)
-src/
-├── models/
-├── services/
-├── cli/
-└── lib/
-
-tests/
-├── contract/
-├── integration/
-└── unit/
-
-# [REMOVE IF UNUSED] Option 2: Web application (when "frontend" + "backend" detected)
-backend/
+apps/speckit/
+├── app.json, package.json, tsconfig.json, eslint.config.js, vitest.config.ts
+├── assets/catalog/exercises.json      # generated by scripts/build-catalog.mjs
+├── scripts/build-catalog.mjs          # pinned download + SHA-256 + logging-type mapping
 ├── src/
-│   ├── models/
-│   ├── services/
-│   └── api/
+│   ├── app/                           # Expo Router routes (contracts/screens.md)
+│   │   ├── _layout.tsx
+│   │   ├── onboarding/unit.tsx
+│   │   ├── (tabs)/_layout.tsx, train.tsx, routines.tsx, settings.tsx
+│   │   ├── routine/[id].tsx
+│   │   ├── workout/index.tsx, workout/summary/[id].tsx
+│   │   └── exercise-picker.tsx
+│   ├── domain/                        # pure rules: validation, units, dates, prefill, summary, rest
+│   ├── data/
+│   │   ├── driver.ts                  # SqlDriver port
+│   │   ├── expoDriver.ts              # expo-sqlite adapter
+│   │   ├── schema.ts                  # migrations (shared with tests)
+│   │   ├── catalog.ts                 # seeding by stable ID
+│   │   └── repository.ts              # contracts/repository.md
+│   ├── state/                         # change-scope events, session provider, rest clock
+│   └── ui/                            # theme tokens, kit, SetRow, EntryCard, RestBar
 └── tests/
-
-frontend/
-├── src/
-│   ├── components/
-│   ├── pages/
-│   └── services/
-└── tests/
-
-# [REMOVE IF UNUSED] Option 3: Mobile + API (when "iOS/Android" detected)
-api/
-└── [same as backend above]
-
-ios/ or android/
-└── [platform-specific structure: feature modules, UI flows, platform tests]
+    ├── nodeDriver.ts                  # node:sqlite adapter
+    ├── domain/*.test.ts
+    └── repository/*.test.ts
 ```
 
-**Structure Decision**: [Document the selected structure and reference the real
-directories captured above]
+**Structure Decision**: a single Expo project at `apps/speckit`, next to the `.specify` and
+`specs` folders, so the SpecKit artifacts and the code they produce share one PR history. Domain
+and data layers are plain TypeScript so Vitest can run them without React Native.
+
+## Phase 0 and Phase 1 outputs
+
+- Phase 0: [research.md](research.md) — 12 decisions, no open clarifications.
+- Phase 1: [data-model.md](data-model.md), [contracts/](contracts),
+  [quickstart.md](quickstart.md).
 
 ## Complexity Tracking
 
-> **Fill ONLY if Constitution Check has violations that must be justified**
-
-| Violation | Why Needed | Simpler Alternative Rejected Because |
-|-----------|------------|-------------------------------------|
-| [e.g., 4th project] | [current need] | [why 3 projects insufficient] |
-| [e.g., Repository pattern] | [specific problem] | [why direct DB access insufficient] |
+No constitution violations to justify.
