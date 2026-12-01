@@ -6,11 +6,15 @@ export type SetState = 'pending' | 'done' | 'skipped';
 export type RestMode = 'default' | 'custom' | 'off';
 export type TextScale = 100 | 125 | 150 | 175 | 200;
 
+export type BodyFigure = 'male' | 'female';
+
 export type Settings = {
   unit: Unit | null;
   showEquivalent: boolean;
   textScale: TextScale;
   defaultRestSeconds: number;
+  /** P3 TR-07A: the figure used by "How to perform" and the P4 muscle map. */
+  bodyFigure: BodyFigure;
 };
 
 export type Exercise = {
@@ -23,6 +27,10 @@ export type Exercise = {
   primaryMuscles: string[];
   secondaryMuscles: string[];
   instructions: string;
+  /** P3: custom exercises belong to one owner; archived ones are hidden from search. */
+  custom?: boolean;
+  archived?: boolean;
+  everUsed?: boolean;
 };
 
 /** Values typed on a set row, before or after recording. */

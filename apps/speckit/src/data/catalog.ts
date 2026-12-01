@@ -18,9 +18,9 @@ export async function seedCatalog(driver: SqlDriver, catalog: CatalogFile): Prom
   await driver.transaction(async (tx) => {
     for (const e of catalog.exercises) {
       await tx.run(
-        `INSERT INTO exercise (id, source_id, name, logging_type, category, equipment, primary_muscles, secondary_muscles, instructions)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT (id) DO UPDATE SET source_id = excluded.source_id, name = excluded.name,
+        `INSERT INTO exercise (id, source_id, name, logging_type, category, equipment, primary_muscles, secondary_muscles, instructions, name_key)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, lower(replace(replace(?, ' ', ''), char(9), '')))
+         ON CONFLICT (id) DO UPDATE SET source_id = excluded.source_id, name = excluded.name, name_key = excluded.name_key,
            logging_type = excluded.logging_type, category = excluded.category, equipment = excluded.equipment,
            primary_muscles = excluded.primary_muscles, secondary_muscles = excluded.secondary_muscles,
            instructions = excluded.instructions`,
@@ -34,6 +34,7 @@ export async function seedCatalog(driver: SqlDriver, catalog: CatalogFile): Prom
           JSON.stringify(e.primaryMuscles),
           JSON.stringify(e.secondaryMuscles),
           e.instructions,
+          e.name,
         ],
       );
     }

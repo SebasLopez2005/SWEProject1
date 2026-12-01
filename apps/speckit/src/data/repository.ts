@@ -7,7 +7,7 @@ import { isFutureDate, isValidDateString, todayLocal } from '../domain/dates';
 import { prefillAdHoc, type Prefill } from '../domain/prefill';
 import { addTime, pauseRest, resumeRest, startRest, type RestState } from '../domain/rest';
 import { normalizeName, validateActual, validateDefaultRest, validateRoutineItem, validateRoutineName } from '../domain/validation';
-import type { Actuals, Exercise, Settings, TextScale, Unit } from '../domain/types';
+import type { Actuals, Exercise, LoggingType, Settings, TextScale, Unit } from '../domain/types';
 import { seedCatalog, type CatalogFile } from './catalog';
 import type { SqlDriver, SqlValue } from './driver';
 import { appendOperation, listOperations, type OutboxOperation } from './outbox';
@@ -25,6 +25,7 @@ import {
 } from './workouts';
 
 import { loadRoutines, routinePayload, type RoutineItemInput, type RoutineView } from './routines';
+import { exerciseHistory, listHistory, type ExerciseSession, type HistoryCursor, type HistoryFilters, type HistoryRow } from './history';
 
 export type { EntryView, SetView, WorkoutView } from './workouts';
 export type { RoutineItemInput, RoutineItemView, RoutineView } from './routines';
@@ -39,6 +40,7 @@ export type RepositoryErrorCode =
   | 'VALIDATION'
   | 'ACTIVE_EXISTS'
   | 'NOTHING_RECORDED'
+  | 'LAST_SET'
   | 'NEEDS_CONFIRMATION'
   | 'DUPLICATE_NAME'
   | 'NOT_FOUND'
@@ -65,7 +67,7 @@ export type RepositoryDeps = {
 
 const TEXT_SCALES: readonly TextScale[] = [100, 125, 150, 175, 200];
 
-type SettingsRow = { unit: Unit | null; show_equivalent: number; text_scale: number; default_rest_s: number };
+type SettingsRow = { unit: Unit | null; show_equivalent: number; text_scale: number; default_rest_s: number; body_figure: 'male' | 'female' };
 
 export class Repository {
   private constructor(
@@ -109,6 +111,7 @@ export class Repository {
       showEquivalent: r.show_equivalent === 1,
       textScale: r.text_scale as TextScale,
       defaultRestSeconds: r.default_rest_s,
+      bodyFigure: r.body_figure ?? 'male',
     };
   }
 
@@ -120,13 +123,14 @@ export class Repository {
     if (!TEXT_SCALES.includes(next.textScale)) {
       throw new RepositoryError('VALIDATION', 'Text size must be 100, 125, 150, 175 or 200 %.', 'textScale');
     }
+    if (next.bodyFigure !== 'male' && next.bodyFigure !== 'female') throw new RepositoryError('VALIDATION', 'Choose male or female.', 'bodyFigure');
     const rest = validateDefaultRest(next.defaultRestSeconds);
     if (!rest.ok) throw new RepositoryError('VALIDATION', rest.message, rest.field);
 
     await this.mutate(['settings'], async (tx) => {
       await tx.run(
-        'UPDATE settings SET unit = ?, show_equivalent = ?, text_scale = ?, default_rest_s = ? WHERE owner_id = ?',
-        [next.unit, next.showEquivalent ? 1 : 0, next.textScale, next.defaultRestSeconds, this.ownerId],
+        'UPDATE settings SET unit = ?, show_equivalent = ?, text_scale = ?, default_rest_s = ?, body_figure = ? WHERE owner_id = ?',
+        [next.unit, next.showEquivalent ? 1 : 0, next.textScale, next.defaultRestSeconds, next.bodyFigure, this.ownerId],
       );
       await appendOperation(tx, this.deps, {
         ownerId: this.ownerId,
@@ -138,6 +142,7 @@ export class Repository {
           showEquivalent: next.showEquivalent,
           textScale: next.textScale,
           defaultRestSeconds: next.defaultRestSeconds,
+          bodyFigure: next.bodyFigure,
         },
       });
     });
@@ -180,7 +185,11 @@ export class Repository {
     return tx.run('UPDATE device_state SET undo_snapshot = NULL WHERE id = 1');
   }
 
-  private async entryContext(db: SqlDriver, entryId: string) {
+  /**
+   * The entry's workout context. Recording, editing and removing work on finished workouts too
+   * (P3 FR-304, research R25); skip, undo and the unit switch stay active-only.
+   */
+  private async entryContext(db: SqlDriver, entryId: string, opts: { requireActive?: boolean } = {}) {
     const row = await db.get<{ workout_id: string; unit: Unit; state: string; logging_type: Exercise['loggingType']; exercise_id: string }>(
       `SELECT e.workout_id, e.unit, w.state, x.logging_type, e.exercise_id
          FROM entry e JOIN workout w ON w.id = e.workout_id JOIN exercise x ON x.id = e.exercise_id
@@ -188,8 +197,24 @@ export class Repository {
       [entryId],
     );
     if (!row) throw new RepositoryError('NOT_FOUND', 'That exercise is no longer in the workout.');
-    if (row.state !== 'active') throw new RepositoryError('VALIDATION', 'This workout is already finished.', 'workout');
+    if (opts.requireActive && row.state !== 'active') throw new RepositoryError('VALIDATION', 'This workout is already finished.', 'workout');
     return row;
+  }
+
+  private scopesFor(state: string, extra: ChangeScope[] = []): ChangeScope[] {
+    return state === 'active' ? ['activeWorkout', ...extra] : ['finishedWorkouts', 'exercises'];
+  }
+
+  /** P3 FR-305: a finished workout keeps at least one done set. */
+  private async assertKeepsADoneSet(db: SqlDriver, workoutId: string, removing: { setId?: string; entryId?: string }) {
+    const r = await db.get<{ n: number }>(
+      `SELECT COUNT(*) AS n FROM set_row s JOIN entry e ON e.id = s.entry_id
+        WHERE e.workout_id = ? AND s.state = 'done' AND s.id IS NOT ? AND e.id IS NOT ?`,
+      [workoutId, removing.setId ?? null, removing.entryId ?? null],
+    );
+    if ((r?.n ?? 0) === 0) {
+      throw new RepositoryError('LAST_SET', 'A finished workout needs at least one recorded set. Delete the workout instead.');
+    }
   }
 
   private checkActuals(type: Exercise['loggingType'], a: Actuals, entryUnit: Unit) {
@@ -237,10 +262,10 @@ export class Repository {
   /** FR-001: appends an exercise; FR-018 recent list. */
   async addEntry(workoutId: string, exerciseId: string): Promise<WorkoutView> {
     const settings = await this.getSettings();
-    return this.mutate(['activeWorkout', 'exercises'], async (tx) => {
+    const state = (await this.db.get<{ state: string }>('SELECT state FROM workout WHERE id = ?', [workoutId]))?.state ?? 'active';
+    return this.mutate(this.scopesFor(state, ['exercises']), async (tx) => {
       const w = await this.requireWorkout(tx, workoutId);
-      if (w.state !== 'active') throw new RepositoryError('VALIDATION', 'This workout is already finished.', 'workout');
-      const ex = await tx.get<{ id: string }>('SELECT id FROM exercise WHERE id = ?', [exerciseId]);
+      const ex = await tx.get<{ id: string }>('SELECT id FROM exercise WHERE id = ? AND archived = 0 AND (custom = 0 OR owner_id = ?)', [exerciseId, this.ownerId]);
       if (!ex) throw new RepositoryError('NOT_FOUND', 'That exercise is not in the library.');
       await tx.run('INSERT INTO entry (id, workout_id, exercise_id, position, unit) VALUES (?, ?, ?, ?, ?)', [
         this.deps.uuid(),
@@ -263,7 +288,8 @@ export class Repository {
     const ctx = await this.entryContext(this.db, entryId);
     const a = this.checkActuals(ctx.logging_type, actuals, ctx.unit);
     const now = this.deps.now();
-    return this.mutate(['activeWorkout', 'rest'], async (tx) => {
+    const finished = ctx.state !== 'active';
+    return this.mutate(this.scopesFor(ctx.state, ['rest']), async (tx) => {
       if (setId) {
         const r = await tx.run(
           `UPDATE set_row SET state = 'done', actual_load_tenths = ?, actual_unit = ?, actual_reps = ?, actual_seconds = ?,
@@ -279,6 +305,9 @@ export class Repository {
           [this.deps.uuid(), entryId, (max?.p ?? 0) + 1, a.loadTenths ?? null, a.unit ?? null, a.reps ?? null, a.seconds ?? null, a.rir ?? null, now],
         );
       }
+      // CONTRACTS: ever_used is set in the completion transaction; it locks a custom exercise's type.
+      await tx.run('UPDATE exercise SET ever_used = 1 WHERE id = ?', [ctx.exercise_id]);
+      if (finished) return this.queueWorkout(tx, ctx.workout_id); // corrections never start rest
       await tx.run('UPDATE workout SET last_set_at = ? WHERE id = ?', [now, ctx.workout_id]);
       await this.clearUndoIn(tx);
       const view = await this.queueWorkout(tx, ctx.workout_id);
@@ -346,7 +375,7 @@ export class Repository {
     if (row.state !== 'done') throw new RepositoryError('VALIDATION', 'Only recorded sets can be edited.', 'state');
     const ctx = await this.entryContext(this.db, row.entry_id);
     const a = this.checkActuals(ctx.logging_type, actuals, ctx.unit);
-    return this.mutate(['activeWorkout'], async (tx) => {
+    return this.mutate(this.scopesFor(ctx.state), async (tx) => {
       await tx.run(
         'UPDATE set_row SET actual_load_tenths = ?, actual_unit = ?, actual_reps = ?, actual_seconds = ?, actual_rir = ? WHERE id = ?',
         [a.loadTenths ?? null, a.unit ?? null, a.reps ?? null, a.seconds ?? null, a.rir ?? null, setId],
@@ -363,11 +392,13 @@ export class Repository {
     if (!row) throw new RepositoryError('NOT_FOUND', 'That set no longer exists.');
     const ctx = await this.entryContext(this.db, row.entry_id as string);
     const snapshot: UndoSnapshot = { kind: 'set', workoutId: ctx.workout_id, row };
-    return this.mutate(['activeWorkout', 'rest'], async (tx) => {
+    const finished = ctx.state !== 'active';
+    if (finished) await this.assertKeepsADoneSet(this.db, ctx.workout_id, { setId });
+    return this.mutate(this.scopesFor(ctx.state, ['rest']), async (tx) => {
       await tx.run('DELETE FROM set_row WHERE id = ?', [setId]);
       await tx.run('UPDATE device_state SET rest_set_id = NULL, rest_deadline_at = NULL, rest_remaining_ms = NULL WHERE id = 1 AND rest_set_id = ?', [setId]);
       await tx.run('UPDATE set_row SET position = position - 1 WHERE entry_id = ? AND position > ?', [row.entry_id, row.position]);
-      await tx.run('UPDATE device_state SET undo_snapshot = ? WHERE id = 1', [JSON.stringify(snapshot)]);
+      if (!finished) await tx.run('UPDATE device_state SET undo_snapshot = ? WHERE id = 1', [JSON.stringify(snapshot)]);
       return this.queueWorkout(tx, ctx.workout_id);
     });
   }
@@ -376,13 +407,16 @@ export class Repository {
   async deleteEntry(entryId: string): Promise<WorkoutView> {
     const row = await this.db.get<Record<string, SqlValue>>(`SELECT ${ENTRY_COLUMNS.join(', ')} FROM entry WHERE id = ?`, [entryId]);
     if (!row) throw new RepositoryError('NOT_FOUND', 'That exercise is no longer in the workout.');
-    await this.entryContext(this.db, entryId);
+    const ctx = await this.entryContext(this.db, entryId);
+    const finished = ctx.state !== 'active';
+    if (finished) await this.assertKeepsADoneSet(this.db, ctx.workout_id, { entryId });
     const sets = await this.db.all<Record<string, SqlValue>>(`SELECT ${SET_COLUMNS.join(', ')} FROM set_row WHERE entry_id = ? ORDER BY position`, [entryId]);
     const snapshot: UndoSnapshot = { kind: 'entry', workoutId: row.workout_id as string, row, sets };
-    return this.mutate(['activeWorkout'], async (tx) => {
+    return this.mutate(this.scopesFor(ctx.state), async (tx) => {
+      await tx.run('DELETE FROM set_row WHERE entry_id = ?', [entryId]);
       await tx.run('DELETE FROM entry WHERE id = ?', [entryId]);
       await tx.run('UPDATE entry SET position = position - 1 WHERE workout_id = ? AND position > ?', [row.workout_id, row.position]);
-      await tx.run('UPDATE device_state SET undo_snapshot = ? WHERE id = 1', [JSON.stringify(snapshot)]);
+      if (!finished) await tx.run('UPDATE device_state SET undo_snapshot = ? WHERE id = 1', [JSON.stringify(snapshot)]);
       return this.queueWorkout(tx, row.workout_id as string);
     });
   }
@@ -390,7 +424,7 @@ export class Repository {
   /** FR-031: unit for this entry's later rows; recorded sets keep their own unit. */
   async setEntryUnit(entryId: string, unit: Unit): Promise<WorkoutView> {
     if (unit !== 'kg' && unit !== 'lb') throw new RepositoryError('VALIDATION', 'Choose kg or lb.', 'unit');
-    const ctx = await this.entryContext(this.db, entryId);
+    const ctx = await this.entryContext(this.db, entryId, { requireActive: true });
     if (ctx.unit === unit) return this.requireWorkout(this.db, ctx.workout_id);
     return this.mutate(['activeWorkout'], async (tx) => {
       await tx.run('UPDATE entry SET unit = ? WHERE id = ?', [unit, entryId]);
@@ -515,9 +549,15 @@ export class Repository {
   }
 
   /** FR-018: substring search ignoring case, optional muscle filter, recent first. */
-  async searchExercises(q: { text: string; muscle?: string; limit?: number }): Promise<Exercise[]> {
-    const where: string[] = [];
-    const params: SqlValue[] = [];
+  /** FR-018, P3 FR-314: catalog plus this owner's custom exercises; archived hidden unless asked. */
+  async searchExercises(q: { text: string; muscle?: string; equipment?: string; includeArchived?: boolean; limit?: number }): Promise<Exercise[]> {
+    const where: string[] = ['(custom = 0 OR owner_id = ?)'];
+    const params: SqlValue[] = [this.ownerId];
+    if (!q.includeArchived) where.push('archived = 0');
+    if (q.equipment) {
+      where.push('equipment = ?');
+      params.push(q.equipment);
+    }
     const text = q.text.trim();
     if (text) {
       where.push("name LIKE ? ESCAPE '\\' COLLATE NOCASE");
@@ -654,7 +694,7 @@ export class Repository {
   private async changeSetState(setId: string, from: 'pending' | 'skipped' | 'done', to: 'pending' | 'skipped', scopes: ChangeScope[]) {
     const row = await this.db.get<{ entry_id: string; state: string }>('SELECT entry_id, state FROM set_row WHERE id = ?', [setId]);
     if (!row || row.state !== from) throw new RepositoryError('NOT_FOUND', 'That set has already changed.');
-    const ctx = await this.entryContext(this.db, row.entry_id);
+    const ctx = await this.entryContext(this.db, row.entry_id, { requireActive: true });
     return this.mutate(scopes, async (tx) => {
       // Undo keeps the last actual values as the row's editable draft (data-model.md set_row).
       await tx.run(`UPDATE set_row SET state = ?${from === 'done' ? ', completed_at = NULL' : ''} WHERE id = ?`, [to, setId]);
@@ -716,4 +756,136 @@ export class Repository {
     const items = await this.previewRoutineFromWorkout(workoutId, { useResultsAsTargets: opts.useResultsAsTargets });
     return this.saveRoutine({ name: opts.name, items });
   }
+
+  // ---------------------------------------------------------------------------------------
+  // P3: history, corrections and custom exercises (specs/003-history-library).
+
+  /** FR-301, FR-303. */
+  listHistory(opts: HistoryFilters & { after?: HistoryCursor | null; limit?: number } = {}): Promise<{ rows: HistoryRow[]; next: HistoryCursor | null }> {
+    return listHistory(this.db, this.ownerId, opts);
+  }
+
+  /** FR-308. */
+  exerciseHistory(exerciseId: string): Promise<ExerciseSession[]> {
+    return exerciseHistory(this.db, this.ownerId, exerciseId);
+  }
+
+  /** FR-304: move a workout to another day (never the future). */
+  async changeWorkoutDate(workoutId: string, date: string): Promise<WorkoutView> {
+    if (!isValidDateString(date)) throw new RepositoryError('VALIDATION', 'Choose a valid date.', 'date');
+    if (isFutureDate(date, this.today())) throw new RepositoryError('VALIDATION', 'Workouts cannot be dated in the future.', 'date');
+    const w = await this.requireWorkout(this.db, workoutId);
+    return this.mutate(this.scopesFor(w.state), async (tx) => {
+      await tx.run('UPDATE workout SET workout_date = ? WHERE id = ? AND owner_id = ?', [date, workoutId, this.ownerId]);
+      return this.queueWorkout(tx, workoutId);
+    });
+  }
+
+  /** FR-306: confirmed deletion of a finished workout; a tombstone is queued (P2). */
+  async deleteFinishedWorkout(workoutId: string): Promise<void> {
+    const w = await this.requireWorkout(this.db, workoutId);
+    if (w.state !== 'finished') throw new RepositoryError('VALIDATION', 'Use Discard for a workout in progress.', 'workout');
+    await this.mutate(['finishedWorkouts', 'exercises'], async (tx) => {
+      await tx.run('DELETE FROM set_row WHERE entry_id IN (SELECT id FROM entry WHERE workout_id = ?)', [workoutId]);
+      await tx.run('DELETE FROM entry WHERE workout_id = ?', [workoutId]);
+      await tx.run('DELETE FROM workout WHERE id = ? AND owner_id = ?', [workoutId, this.ownerId]);
+      await appendOperation(tx, this.deps, { ownerId: this.ownerId, aggregateType: 'workout', aggregateId: workoutId, baseRevision: w.revision, payload: { deleted: true } });
+    });
+  }
+
+  async getExercise(id: string): Promise<Exercise> {
+    const r = await this.db.get<Parameters<typeof mapExercise>[0] & { owner_id: string | null }>('SELECT * FROM exercise WHERE id = ?', [id]);
+    if (!r || (r.custom === 1 && r.owner_id !== this.ownerId)) throw new RepositoryError('NOT_FOUND', 'That exercise is not in your library.');
+    return mapExercise(r);
+  }
+
+  private exercisePayload(r: { name: string; logging_type: LoggingType; primary_muscles: string; secondary_muscles: string; archived: number; ever_used: number }) {
+    return {
+      name: r.name,
+      loggingType: r.logging_type,
+      primaryMuscles: JSON.parse(r.primary_muscles) as string[],
+      secondaryMuscles: JSON.parse(r.secondary_muscles) as string[],
+      archived: r.archived === 1,
+      everUsed: r.ever_used === 1,
+    };
+  }
+
+  private async queueExercise(tx: SqlDriver, id: string) {
+    const r = await tx.get<{ name: string; logging_type: LoggingType; primary_muscles: string; secondary_muscles: string; archived: number; ever_used: number; revision: number }>(
+      'SELECT name, logging_type, primary_muscles, secondary_muscles, archived, ever_used, revision FROM exercise WHERE id = ?',
+      [id],
+    );
+    if (!r) return;
+    await appendOperation(tx, this.deps, { ownerId: this.ownerId, aggregateType: 'exercise', aggregateId: id, baseRevision: r.revision, payload: this.exercisePayload(r) });
+  }
+
+  /** FR-309, FR-310, FR-312: create or edit a custom exercise. */
+  async saveCustomExercise(input: { id?: string; name: string; loggingType: LoggingType; primaryMuscles?: string[]; secondaryMuscles?: string[] }): Promise<Exercise> {
+    const name = input.name.trim();
+    const v = validateRoutineName(name);
+    if (!v.ok) throw new RepositoryError('VALIDATION', v.message.replace('routine', 'exercise'), 'name');
+    if (!['weight_reps', 'reps', 'seconds'].includes(input.loggingType)) throw new RepositoryError('VALIDATION', 'Choose how the exercise is logged.', 'loggingType');
+    const key = normalizeName(name);
+    const clash = await this.db.get<{ name: string }>(
+      'SELECT name FROM exercise WHERE name_key = ? AND id IS NOT ? AND (custom = 0 OR owner_id = ?)',
+      [key, input.id ?? null, this.ownerId],
+    );
+    if (clash) throw new RepositoryError('DUPLICATE_NAME', `"${clash.name}" is already in the library.`, 'name');
+    const primary = JSON.stringify(input.primaryMuscles ?? []);
+    const secondary = JSON.stringify((input.secondaryMuscles ?? []).filter((m) => !(input.primaryMuscles ?? []).includes(m)));
+    const id = input.id ?? this.deps.uuid();
+    if (input.id) {
+      const cur = await this.db.get<{ custom: number; owner_id: string | null; logging_type: LoggingType; ever_used: number }>(
+        'SELECT custom, owner_id, logging_type, ever_used FROM exercise WHERE id = ?',
+        [input.id],
+      );
+      if (!cur || cur.custom !== 1 || cur.owner_id !== this.ownerId) throw new RepositoryError('VALIDATION', 'Only your own exercises can be edited.', 'id');
+      if (cur.ever_used === 1 && cur.logging_type !== input.loggingType) {
+        throw new RepositoryError('VALIDATION', 'This exercise already has recorded sets, so how it is logged cannot change.', 'loggingType');
+      }
+    }
+    await this.mutate(['exercises', 'finishedWorkouts', 'routines', 'activeWorkout'], async (tx) => {
+      if (input.id) {
+        await tx.run('UPDATE exercise SET name = ?, name_key = ?, logging_type = ?, primary_muscles = ?, secondary_muscles = ? WHERE id = ?', [
+          name, key, input.loggingType, primary, secondary, id,
+        ]);
+      } else {
+        await tx.run(
+          `INSERT INTO exercise (id, source_id, name, logging_type, category, equipment, primary_muscles, secondary_muscles, instructions,
+             owner_id, custom, archived, ever_used, name_key, revision)
+           VALUES (?, ?, ?, ?, 'custom', 'other', ?, ?, '', ?, 1, 0, 0, ?, 0)`,
+          [id, `custom:${id}`, name, input.loggingType, primary, secondary, this.ownerId, key],
+        );
+      }
+      await this.queueExercise(tx, id);
+    });
+    return this.getExercise(id);
+  }
+
+  /** FR-311: archive or restore; history and routines keep the exercise. */
+  async setExerciseArchived(id: string, archived: boolean): Promise<Exercise> {
+    const cur = await this.db.get<{ custom: number; owner_id: string | null }>('SELECT custom, owner_id FROM exercise WHERE id = ?', [id]);
+    if (!cur || cur.custom !== 1 || cur.owner_id !== this.ownerId) throw new RepositoryError('VALIDATION', 'Only your own exercises can be archived.', 'id');
+    await this.mutate(['exercises', 'routines'], async (tx) => {
+      await tx.run('UPDATE exercise SET archived = ? WHERE id = ?', [archived ? 1 : 0, id]);
+      await this.queueExercise(tx, id);
+    });
+    return this.getExercise(id);
+  }
+
+  /** FR-311: only an exercise that was never used can be deleted. */
+  async deleteCustomExercise(id: string): Promise<void> {
+    const cur = await this.db.get<{ custom: number; owner_id: string | null; ever_used: number; revision: number }>(
+      'SELECT custom, owner_id, ever_used, revision FROM exercise WHERE id = ?',
+      [id],
+    );
+    if (!cur || cur.custom !== 1 || cur.owner_id !== this.ownerId) throw new RepositoryError('VALIDATION', 'Only your own exercises can be deleted.', 'id');
+    const inUse = await this.db.get('SELECT 1 FROM entry WHERE exercise_id = ? UNION SELECT 1 FROM routine_item WHERE exercise_id = ?', [id, id]);
+    if (cur.ever_used === 1 || inUse) throw new RepositoryError('VALIDATION', 'This exercise is used in a workout or routine. Archive it instead.', 'id');
+    await this.mutate(['exercises'], async (tx) => {
+      await tx.run('DELETE FROM exercise WHERE id = ?', [id]);
+      await appendOperation(tx, this.deps, { ownerId: this.ownerId, aggregateType: 'exercise', aggregateId: id, baseRevision: cur.revision, payload: { deleted: true } });
+    });
+  }
+
 }

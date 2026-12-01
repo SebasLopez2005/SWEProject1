@@ -1,5 +1,6 @@
 // T039 — one exercise in the active workout: "Last time" (FR-007), recorded rows, a draft row
 // prefilled with the next suggestion (FR-006), and remove-exercise with confirmation (FR-008).
+import { router, type Href } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { formatShortDate } from '../domain/dates';
@@ -33,7 +34,8 @@ function describeSet(
   return `${s.actualSeconds} s`;
 }
 
-export function EntryCard({ workoutId, entry, onChanged }: { workoutId: string; entry: EntryView; onChanged: () => void }) {
+export function EntryCard({ workoutId, entry, onChanged, finished = false }: { workoutId: string; entry: EntryView; onChanged: () => void; finished?: boolean }) {
+  const undoNote = finished ? 'This cannot be undone.' : 'You can undo right after.';
   const { repo, settings } = useSession();
   const [previous, setPrevious] = useState<PreviousPerformance | null | undefined>(undefined);
   const [suggestion, setSuggestion] = useState<RowValues | undefined>(undefined);
@@ -108,25 +110,25 @@ export function EntryCard({ workoutId, entry, onChanged }: { workoutId: string; 
   const removeEntry = () =>
     confirm(
       `Remove ${entry.exercise.name}?`,
-      doneCount ? `Its ${doneCount} recorded ${doneCount === 1 ? 'set' : 'sets'} will be removed. You can undo right after.` : 'You can undo right after.',
+      doneCount ? `Its ${doneCount} recorded ${doneCount === 1 ? 'set' : 'sets'} will be removed. ${undoNote}` : undoNote,
       'Remove',
-      async () => {
-        await repo.deleteEntry(entry.id);
-        onChanged();
-      },
+      () => act(() => repo.deleteEntry(entry.id)),
     );
 
   const deleteSet = (setId: string, n: number) =>
-    confirm(`Delete set ${n}?`, 'You can undo right after.', 'Delete', async () => {
-      await repo.deleteSet(setId);
-      onChanged();
-    });
+    confirm(`Delete set ${n}?`, undoNote, 'Delete', () => act(() => repo.deleteSet(setId)));
 
   return (
     <Card>
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.sm }}>
         <View style={{ flex: 1, gap: 2 }}>
-          <AppText variant="headline">{entry.exercise.name}</AppText>
+          <Pressable
+            onPress={() => router.push(`/exercise/${entry.exercise.id}` as Href)}
+            accessibilityRole="link"
+            accessibilityLabel={`${entry.exercise.name}. How to perform and history`}
+          >
+            <AppText variant="headline">{entry.exercise.name}</AppText>
+          </Pressable>
           {lastTime ? (
             <AppText variant="secondary" color={colors.muted} accessibilityLabel={lastTime}>
               {lastTime}
