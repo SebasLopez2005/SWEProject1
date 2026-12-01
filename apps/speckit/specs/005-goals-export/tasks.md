@@ -53,3 +53,15 @@ description: "Task list for P5 goals, export, bodyweight, reminders and warm-ups
 
 T401–T405 come first. US1–US4 are independent. US5 touches shared queries, so it goes last.
 T421 is final.
+
+## Analyze (2026-12-01)
+
+Coverage: FR-501 T407–T408; FR-502 T406–T408; FR-503–FR-504 T409–T411; FR-505 T403–T404;
+FR-506–FR-508 T412–T414; FR-509–FR-511 T415–T417; FR-512 T418–T420; FR-513 T421. SC-501–SC-505
+each have a test task. Constitution: the deviations (TR-05, Live Activity) are written in the
+spec (Principle I); the `set_row` rebuild is in Complexity Tracking.
+
+| ID | Severity | Finding | Resolution |
+| --- | --- | --- | --- |
+| B1 | Medium | The spec says goals use "done working sets" but the `LAST_SET` rule in P3 counted any done set | T418–T419 make `LAST_SET` count working sets |
+| B2 | Low | The spec counts reminder weekdays from Monday; Expo counts from Sunday = 1 | The data model stores Expo weekdays; the UI shows names |
