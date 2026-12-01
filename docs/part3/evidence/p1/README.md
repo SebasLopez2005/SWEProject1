@@ -112,3 +112,22 @@ Simulator: Finish now with skip confirmation, summary "2 of 4 planned", save wor
 Stored values read from the simulator database after switching kg → lb → kg: set 1 `600 | kg`,
 set 2 `1323 | lb` (SC-007). The five-switch check is automated in `tests/repository/units.test.ts`.
 Not verified: VoiceOver pass and Dynamic Type from iOS settings (the app uses its own text-size setting).
+
+## Polish checkpoint (T073–T077)
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| T073 dev seed | "Add 30 sample workouts" in a development build added 30 finished workouts (35 finished in total). The button is absent in the Release build. | `polish-04-release-no-developer.png`, `tests/repository/devSeed.test.ts` |
+| SC-003 one tap, < 0.5 s with 30 workouts | Prefilled rows recorded with one tap each. Dev-build timings from tap to the re-rendered row: **41, 57, 58, 64 ms**. | Metro `[perf]` log (dev build). Release builds are faster but were not instrumented. |
+| UI-04 Train | At 100 %: date, status, start actions and two routines visible without scrolling. | `polish-01-train-density.png` |
+| SC-005 / scenario 10 | At 100 %: two exercises, Bench with 3 done rows plus the draft row and Squat with 1 done plus the draft, no scrolling inside a card. | `polish-02-workout-density.png` |
+| T075 accessibility | Every `Pressable`, `Switch` and `TextInput` has an accessibility label, and every Pressable has a role (scripted audit). Number fields raised from 38 to 44 pt. Segmented options get 3 pt hit slop each side (44 pt). The pending-set number button's hit slop went from 8 to 11. | `src/ui/kit.tsx`, `src/ui/SetRow.tsx` |
+| T077 checks | `npm run typecheck`, `npm run lint` and `npm test` (16 files, 104 tests) pass. | — |
+| T077 release build without Metro | Release configuration installed. Nothing was listening on port 8081. The unfinished workout survived the reinstall and was finished with Finish now. Then Story 1 ran start to finish: Bench 2 × 60 kg × 12, Pushups 2 × 15, Plank 2 × 40 s. The summary showed 6 sets, 1440 kg, 30 bodyweight reps and 80 s timed. | `polish-03-release-resume.png`, `polish-05-release-story1.png`, `polish-06-release-summary.png` |
+
+**Not verified (Constitution VI):**
+
+- **True network-off run.** The Mac's network stayed on during the Release run; the simulator has no airplane-mode toggle. The JavaScript was bundled, Metro was off, and the app has no network code: a grep finds no `fetch`, `XMLHttpRequest` or `WebSocket` in `src/`. A physical-device airplane-mode run is still owed.
+- **VoiceOver.** Reading order and spoken labels were not checked with VoiceOver; only the labels and roles in code were audited.
+- **Release timing.** SC-003 was measured in a development build only.
+- **T078 / SC-004.** Timing a first-time user needs a person new to the app. This is open; Diego can recruit a tester.

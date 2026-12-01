@@ -2,6 +2,7 @@
 // size and default rest. Changing the unit converts what is displayed; stored sets never change.
 import { useState } from 'react';
 import { Switch, View } from 'react-native';
+import { seedFinishedWorkouts } from '../../../data/devSeed';
 import { formatLoad } from '../../../domain/format';
 import type { Settings, TextScale, Unit } from '../../../domain/types';
 import { useSession } from '../../../state/session';
@@ -31,6 +32,18 @@ export default function SettingsScreen() {
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Not saved. Try again.');
     }
+  };
+  const [seeding, setSeeding] = useState(false);
+  const [seedMessage, setSeedMessage] = useState<string | null>(null);
+  const seed = async () => {
+    setSeeding(true);
+    try {
+      const n = await seedFinishedWorkouts(repo, { allow: __DEV__ });
+      setSeedMessage(`Added ${n} sample workouts.`);
+    } catch (e) {
+      setSeedMessage(e instanceof Error ? e.message : 'Not added.');
+    }
+    setSeeding(false);
   };
   const stepRest = (delta: number) => save({ defaultRestSeconds: Math.min(REST_MAX, Math.max(REST_MIN, settings.defaultRestSeconds + delta)) });
 
@@ -121,6 +134,26 @@ export default function SettingsScreen() {
           Set rows wrap onto two lines above 150{"\u00a0"}%.
         </AppText>
       </Card>
+
+      {/* T073: development builds only; this section is not rendered in release builds. */}
+      {__DEV__ ? (
+        <>
+          <SectionHeader title="Developer" />
+          <Card>
+            <AppText variant="secondary" color={colors.muted}>
+              Development build only. Adds 30 finished sample workouts on the 30 days before today.
+            </AppText>
+            <Button
+              title={seeding ? 'Adding…' : 'Add 30 sample workouts'}
+              variant="secondary"
+              disabled={seeding}
+              onPress={seed}
+              accessibilityLabel="Add 30 sample workouts for testing"
+            />
+            {seedMessage ? <AppText variant="secondary">{seedMessage}</AppText> : null}
+          </Card>
+        </>
+      ) : null}
 
       <AppText variant="caption" color={colors.faint}>
         Saved on this phone. No account is needed in this version.

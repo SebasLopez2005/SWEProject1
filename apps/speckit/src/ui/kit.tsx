@@ -266,6 +266,8 @@ export function Segmented<T extends string | number>({
             accessibilityRole="radio"
             accessibilityLabel={o.label}
             accessibilityState={{ selected }}
+            // T075: the 38 pt segment plus 3 pt above and below reaches the 44 pt target.
+            hitSlop={{ top: 3, bottom: 3 }}
             style={{
               flex: stacked ? undefined : 1,
               minHeight: stacked ? MIN_TARGET : 38,
@@ -320,7 +322,8 @@ export function NumberField({
       style={[
         {
           minWidth: width * Math.min(scale, 1.5),
-          minHeight: 38,
+          // T075: 44 pt touch target (FR-032, Constitution V).
+          minHeight: MIN_TARGET,
           paddingHorizontal: space.sm,
           borderRadius: radius.sm,
           backgroundColor: colors.surfaceRaised,

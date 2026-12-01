@@ -1,10 +1,11 @@
 // T040 — active workout (FR-008, FR-009, FR-012, FR-015, FR-016, FR-033). Reads only the
 // `activeWorkout` scope, so recording a set never reloads other screens.
 import { router, Stack, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { formatShortDate } from '../../domain/dates';
 import { RepositoryError } from '../../data/repository';
+import { reportRecordRendered } from '../../state/perf';
 import { useScoped, useSession } from '../../state/session';
 import { EntryCard } from '../../ui/EntryCard';
 import { RestBar } from '../../ui/RestBar';
@@ -18,6 +19,10 @@ export default function ActiveWorkout() {
     canUndo: await repo.canUndo(),
   }));
   const [error, setError] = useState<string | null>(null);
+  // SC-003 timing (development builds only): runs after the render that shows new data.
+  useEffect(() => {
+    if (data) reportRecordRendered();
+  }, [data]);
 
   // Leaving the workout screen ends the undo window (FR-008).
   useFocusEffect(
