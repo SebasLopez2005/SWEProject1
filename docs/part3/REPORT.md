@@ -1,0 +1,55 @@
+# CS 3365 Project 3 — Spec-Driven Development report
+
+Team: Sebastian Lopez and Diego Bonilla. Due December 4, 2026.
+
+Status: in progress. Each section is filled as its pull requests merge.
+
+## 1. Repository and tooling
+
+- **Repository:** https://github.com/SebasLopez2005/SWEProject1. The SpecKit project lives in
+  [`apps/speckit`](../../apps/speckit); prompts in [`docs/part3/prompts`](prompts).
+- **SpecKit:** CLI 1.4.5 from `github/spec-kit` tag `v1.4.5` (released 2026-11-25), initialized
+  with `specify init --here --integration claude --script sh`. This installs the
+  `/speckit-*` commands as Claude Code skills in `apps/speckit/.claude/skills` and the templates
+  and scripts in `apps/speckit/.specify`.
+- **Coding agent:** Claude Code with Claude Opus 5.5. Chosen because the team already used it for
+  the Part 2 one-shot rounds, it is a first-class SpecKit integration, and it can run the iOS
+  simulator to verify UI acceptance checks.
+- **Inputs carried from deliverables 1 and 2:** the 31 FW stories, TR-01..TR-13, UI-01..UI-05,
+  TR-06A, TR-07A, `SCOPE.md`, `CONTRACTS.md` and the 50 indexed Mermaid diagrams in
+  [`docs/part2/design`](../part2/design).
+- **Separate from earlier apps:** `apps/claude` (Repwise) and `apps/chatgpt` are one-shot outputs
+  from Part 2 and are not inputs to SpecKit's generation; only the design documents are.
+
+## 2. Constitution
+
+File: [`apps/speckit/.specify/memory/constitution.md`](../../apps/speckit/.specify/memory/constitution.md).
+
+| Version | PR | Prompt | What changed and why |
+| --- | --- | --- | --- |
+| template | SpecKit init | — | SpecKit's default template with placeholder principles, committed untouched as the baseline. |
+| 1.0.0 | Constitution v1 | [01](prompts/01-constitution-v1.md) | Replaced every placeholder. Six principles: design as baseline, offline-first durability (non-negotiable), owner isolation and server integrity, exact units and dates, fast native accessible logging, verified before claimed. Added technology/security constraints and a PR-per-artifact workflow. |
+
+Why we stopped improving it: to be completed after the review round.
+
+## 3. Specs per feature
+
+To be completed.
+
+## 4. Plans
+
+To be completed.
+
+## 5. Task samples
+
+To be completed.
+
+## 6. Research, data model and other artifacts
+
+To be completed.
+
+## 7. Links
+
+- Repository: https://github.com/SebasLopez2005/SWEProject1
+- Walkthrough video: to be added.
+- Demo video: to be added.
