@@ -153,6 +153,10 @@ CREATE TABLE sync_record (
   aggregate_type TEXT NOT NULL,
   aggregate_id TEXT NOT NULL,
   server_revision INTEGER NOT NULL DEFAULT 0 CHECK (server_revision >= 0),
+  -- The operation sent but not yet acknowledged; resent unchanged first so a lost reply
+  -- never turns into a conflict with this phone's own write (SC-202).
+  inflight_operation_id TEXT,
+  inflight_base INTEGER,
   PRIMARY KEY (owner_id, aggregate_type, aggregate_id)
 );
 
