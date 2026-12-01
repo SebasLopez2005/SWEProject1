@@ -7,6 +7,7 @@ import { formatShortDate } from '../../domain/dates';
 import { RepositoryError } from '../../data/repository';
 import { useScoped, useSession } from '../../state/session';
 import { EntryCard } from '../../ui/EntryCard';
+import { RestBar } from '../../ui/RestBar';
 import { AppText, Banner, Button, confirm, Screen } from '../../ui/kit';
 import { colors, space } from '../../ui/theme';
 
@@ -90,6 +91,7 @@ export default function ActiveWorkout() {
         </AppText>
       </View>
       {error ? <Banner tone="danger">{error}</Banner> : null}
+      <RestBar />
       {data?.canUndo ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.surfaceRaised, borderRadius: 12, paddingLeft: space.md }}>
           <AppText variant="secondary">Deleted.</AppText>

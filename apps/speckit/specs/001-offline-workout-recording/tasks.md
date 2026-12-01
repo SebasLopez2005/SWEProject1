@@ -145,16 +145,16 @@ Single Expo project per plan.md: `src/app` (routes), `src/domain`, `src/data`, `
 
 ### Tests for User Story 3 (write first, expect failures)
 
-- [ ] T054 [P] [US3] Write tests for the rest state machine (start from deadline, pause stores remaining, resume, +30 s, skip, never negative after the deadline) in tests/domain/rest.test.ts (FR-027)
-- [ ] T055 [P] [US3] Write repository tests: rest starts only when another working set remains, uses entry rest or `data-model.md` settings.default_rest_s, respects `off`, replaces the previous countdown, clears on undo of its set, finish and discard in tests/repository/rest.test.ts (FR-026, FR-027)
+- [X] T054 [P] [US3] Write tests for the rest state machine (start from deadline, pause stores remaining, resume, +30 s, skip, never negative after the deadline) in tests/domain/rest.test.ts (FR-027)
+- [X] T055 [P] [US3] Write repository tests: rest starts only when another working set remains, uses entry rest or `data-model.md` settings.default_rest_s, respects `off`, replaces the previous countdown, clears on undo of its set, finish and discard in tests/repository/rest.test.ts (FR-026, FR-027)
 
 ### Implementation for User Story 3
 
-- [ ] T056 [P] [US3] Implement the rest state machine in src/domain/rest.ts (FR-027)
-- [ ] T057 [US3] Update `recordSet`, `undoSet`, `finishWorkout`, `discardWorkout` to set or clear `data-model.md` device_state.rest_set_id, device_state.rest_deadline_at and device_state.rest_remaining_ms in the same transaction, and add `restControl` and `getRestState` in src/data/repository.ts
-- [ ] T058 [P] [US3] Implement a one-second rest clock that derives remaining time from the stored deadline in src/state/restClock.ts (FR-027)
-- [ ] T059 [US3] Build the rest bar (remaining time, Pause/Resume, +30 s, Skip; accessible live label) and place it on the workout screen in src/ui/RestBar.tsx and src/app/workout/index.tsx (FR-027)
-- [ ] T060 [US3] Run quickstart scenario 6 on the simulator; save screenshots in docs/part3/evidence/p1/
+- [X] T056 [P] [US3] Implement the rest state machine in src/domain/rest.ts (FR-027)
+- [X] T057 [US3] Update `recordSet`, `undoSet`, `finishWorkout`, `discardWorkout` to set or clear `data-model.md` device_state.rest_set_id, device_state.rest_deadline_at and device_state.rest_remaining_ms in the same transaction, and add `restControl` and `getRestState` in src/data/repository.ts
+- [X] T058 [P] [US3] Implement a one-second rest clock that derives remaining time from the stored deadline in src/state/restClock.ts (FR-027)
+- [X] T059 [US3] Build the rest bar (remaining time, Pause/Resume, +30 s, Skip; accessible live label) and place it on the workout screen in src/ui/RestBar.tsx and src/app/workout/index.tsx (FR-027)
+- [X] T060 [US3] Run quickstart scenario 6 on the simulator; save screenshots in docs/part3/evidence/p1/
 
 **Checkpoint**: rest works without changing Stories 1–2 behaviour
 

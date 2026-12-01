@@ -70,3 +70,22 @@ routine, extra sets on a planned entry, time targets.
 Found and fixed during the check: a recorded planned row no longer showed its target, so the
 spec's "the target still reads 12" was not visible. The target now stays under the recorded
 values.
+
+## User Story 3 checkpoint (2026-12-01)
+
+Quickstart scenario 6 on the simulator, plus the automated suite.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| `npm test` | 85/85 pass (12 files): deadline math, pause/resume/+30 s, never negative, entry vs default rest, "no rest", one countdown, cleared on undo/finish/discard, rest controls write no pending change | — |
+| Routine edited to custom rest 90 s | Pass | [us3-01-custom-rest-90.png](us3-01-custom-rest-90.png) |
+| Recording set 1 starts a 1:30 countdown (FR-026) | Pass | [us3-02-rest-started.png](us3-02-rest-started.png) |
+| Force-quit for 10 s and reopen: countdown shows the right remaining time (1:29 → 1:05 after 24 s wall time including relaunch) | Pass | [us3-03-after-reopen.png](us3-03-after-reopen.png) |
+| Pause, +30 s: frozen at 1:30 while paused | Pass | [us3-04-paused-plus-30.png](us3-04-paused-plus-30.png) |
+| Resume runs again | Pass | [us3-05-resumed.png](us3-05-resumed.png) |
+| Recording set 2 replaces the countdown with a new 1:30 (one countdown) | Pass | [us3-06-next-set-replaces.png](us3-06-next-set-replaces.png) |
+| Skip removes it | Pass | [us3-07-skipped.png](us3-07-skipped.png) |
+
+Not exercised in the simulator (covered by tests): no countdown after the last planned set, "no
+rest" entries, clearing on undo, finish or discard. The Lock Screen countdown and rest-end
+alert are TR-13 (P5).

@@ -5,6 +5,7 @@
 import type { ChangeScope } from '../state/changes';
 import { isFutureDate, isValidDateString, todayLocal } from '../domain/dates';
 import { prefillAdHoc, type Prefill } from '../domain/prefill';
+import { addTime, pauseRest, resumeRest, startRest, type RestState } from '../domain/rest';
 import { normalizeName, validateActual, validateDefaultRest, validateRoutineItem, validateRoutineName } from '../domain/validation';
 import type { Actuals, Exercise, Settings, TextScale, Unit } from '../domain/types';
 import { seedCatalog, type CatalogFile } from './catalog';
@@ -262,7 +263,7 @@ export class Repository {
     const ctx = await this.entryContext(this.db, entryId);
     const a = this.checkActuals(ctx.logging_type, actuals, ctx.unit);
     const now = this.deps.now();
-    return this.mutate(['activeWorkout'], async (tx) => {
+    return this.mutate(['activeWorkout', 'rest'], async (tx) => {
       if (setId) {
         const r = await tx.run(
           `UPDATE set_row SET state = 'done', actual_load_tenths = ?, actual_unit = ?, actual_reps = ?, actual_seconds = ?,
@@ -280,8 +281,62 @@ export class Repository {
       }
       await tx.run('UPDATE workout SET last_set_at = ? WHERE id = ?', [now, ctx.workout_id]);
       await this.clearUndoIn(tx);
-      return this.queueWorkout(tx, ctx.workout_id);
+      const view = await this.queueWorkout(tx, ctx.workout_id);
+      await this.startRestAfter(tx, view, entryId, now);
+      return view;
     });
+  }
+
+  /**
+   * FR-026: after a working set, start the single countdown when another working set remains.
+   * In a planned workout that means a pending row is left; in an ad hoc workout the next set is
+   * unknown, so rest always starts (research R8). The entry's rule decides the length.
+   */
+  private async startRestAfter(tx: SqlDriver, w: WorkoutView, entryId: string, now: number) {
+    const entry = w.entries.find((e) => e.id === entryId);
+    const recorded = entry?.sets.filter((s) => s.state === 'done').sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0))[0];
+    const planned = w.entries.some((e) => e.planned);
+    const anotherRemains = planned ? w.entries.some((e) => e.sets.some((s) => s.state === 'pending')) : true;
+    let seconds: number | null = null;
+    if (entry && recorded && anotherRemains && entry.restMode !== 'off') {
+      seconds = entry.restMode === 'custom' && entry.restSeconds ? entry.restSeconds : (await this.getSettingsIn(tx)).defaultRestSeconds;
+    }
+    const rest = seconds && recorded ? startRest(recorded.id, seconds, now) : null;
+    await this.writeRest(tx, rest);
+  }
+
+  private async getSettingsIn(db: SqlDriver) {
+    const r = await db.get<{ default_rest_s: number }>('SELECT default_rest_s FROM settings WHERE owner_id = ?', [this.ownerId]);
+    return { defaultRestSeconds: r?.default_rest_s ?? 120 };
+  }
+
+  private writeRest(db: SqlDriver, rest: RestState | null) {
+    return db.run('UPDATE device_state SET rest_set_id = ?, rest_deadline_at = ?, rest_remaining_ms = ? WHERE id = 1', [
+      rest?.setId ?? null,
+      rest?.deadlineAt ?? null,
+      rest?.remainingMs ?? null,
+    ]);
+  }
+
+  /** FR-027: the current countdown, or null. Device state only. */
+  async getRestState(): Promise<RestState | null> {
+    const r = await this.db.get<{ rest_set_id: string | null; rest_deadline_at: number | null; rest_remaining_ms: number | null }>(
+      'SELECT rest_set_id, rest_deadline_at, rest_remaining_ms FROM device_state WHERE id = 1',
+    );
+    if (!r?.rest_set_id) return null;
+    return { setId: r.rest_set_id, deadlineAt: r.rest_deadline_at, remainingMs: r.rest_remaining_ms };
+  }
+
+  /** FR-027: pause, resume, +30 s or skip. Device state only: no pending change is written. */
+  async restControl(action: 'pause' | 'resume' | 'add30' | 'skip'): Promise<RestState | null> {
+    const current = await this.getRestState();
+    if (!current) return null;
+    const now = this.deps.now();
+    const next =
+      action === 'skip' ? null : action === 'pause' ? pauseRest(current, now) : action === 'resume' ? resumeRest(current, now) : addTime(current, 30_000, now);
+    await this.writeRest(this.db, next);
+    this.deps.emit(['rest']);
+    return next;
   }
 
   /** FR-008: correct a recorded set with the same validation. */
@@ -303,12 +358,14 @@ export class Repository {
 
   /** FR-008: delete a set, renumber the rest, keep an undo snapshot. */
   async deleteSet(setId: string): Promise<WorkoutView> {
+    // Deleting the set that started the countdown also clears it (same rule as undo).
     const row = await this.db.get<Record<string, SqlValue>>(`SELECT ${SET_COLUMNS.join(', ')} FROM set_row WHERE id = ?`, [setId]);
     if (!row) throw new RepositoryError('NOT_FOUND', 'That set no longer exists.');
     const ctx = await this.entryContext(this.db, row.entry_id as string);
     const snapshot: UndoSnapshot = { kind: 'set', workoutId: ctx.workout_id, row };
-    return this.mutate(['activeWorkout'], async (tx) => {
+    return this.mutate(['activeWorkout', 'rest'], async (tx) => {
       await tx.run('DELETE FROM set_row WHERE id = ?', [setId]);
+      await tx.run('UPDATE device_state SET rest_set_id = NULL, rest_deadline_at = NULL, rest_remaining_ms = NULL WHERE id = 1 AND rest_set_id = ?', [setId]);
       await tx.run('UPDATE set_row SET position = position - 1 WHERE entry_id = ? AND position > ?', [row.entry_id, row.position]);
       await tx.run('UPDATE device_state SET undo_snapshot = ? WHERE id = 1', [JSON.stringify(snapshot)]);
       return this.queueWorkout(tx, ctx.workout_id);
@@ -590,6 +647,8 @@ export class Repository {
     return this.mutate(scopes, async (tx) => {
       // Undo keeps the last actual values as the row's editable draft (data-model.md set_row).
       await tx.run(`UPDATE set_row SET state = ?${from === 'done' ? ', completed_at = NULL' : ''} WHERE id = ?`, [to, setId]);
+      // FR-027: undoing the set that started the countdown clears it.
+      if (from === 'done') await tx.run('UPDATE device_state SET rest_set_id = NULL, rest_deadline_at = NULL, rest_remaining_ms = NULL WHERE id = 1 AND rest_set_id = ?', [setId]);
       await this.clearUndoIn(tx);
       return this.queueWorkout(tx, ctx.workout_id);
     });
