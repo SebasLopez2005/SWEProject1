@@ -47,3 +47,15 @@ Tests come first in each story, as the constitution requires. Paths are relative
 - T301–T304 come before every story. US1–US4 are independent of each other after the
   foundation. T315 needs all screens; T316 is last.
 - Parallel: T302 and T303; each story's test task with the previous story's screen.
+
+## Analyze (2026-12-01)
+
+`/speckit-analyze` coverage: FR-401–FR-412 and SC-401–SC-405 each map to at least one task
+(FR-401 T305–T307; FR-402 T302, T307; FR-403 T308–T309; FR-404 T307, T309; FR-405 T303, T306;
+FR-406 T310–T312; FR-407–FR-408 T312; FR-409 T313–T314; FR-410 T304; FR-411 T315; FR-412 T316).
+Constitution gates: no violations.
+
+| ID | Severity | Finding | Resolution |
+| --- | --- | --- | --- |
+| A1 | Low | The spec's Month report and Region score entities used different field names from data-model.md | Spec aligned |
+| A2 | Medium | The spec's warm-up assumption had no mechanism | data-model query filters `phase = 'working'` |
