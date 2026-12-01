@@ -8,6 +8,7 @@ import { otherUnit, switchRowLoad } from '../domain/format';
 import { formatTenths, parseLoad } from '../domain/units';
 import type { Actuals, LoggingType, Unit } from '../domain/types';
 import type { SetView } from '../data/repository';
+import { markRecordTap } from '../state/perf';
 import { AppText, NumberField, useTextScale } from './kit';
 import { colors, MIN_TARGET, radius, space } from './theme';
 
@@ -92,6 +93,7 @@ export function SetRow({
 
   const submit = async () => {
     if (busy) return;
+    markRecordTap();
     setBusy(true);
     const message = await onRecord(toActuals(loggingType, unit, values));
     setBusy(false);
@@ -261,7 +263,7 @@ export function SetRow({
       ) : null}
       <View style={{ minHeight: MIN_TARGET, flexDirection: 'row', flexWrap: wide ? 'wrap' : 'nowrap', alignItems: 'center', gap: space.sm, paddingHorizontal: space.sm }}>
         {set?.state === 'pending' ? (
-          <Pressable onPress={openPendingMenu} accessibilityRole="button" accessibilityLabel={`Set ${number} options: skip or delete`} hitSlop={8} style={{ width: 22 }}>
+          <Pressable onPress={openPendingMenu} accessibilityRole="button" accessibilityLabel={`Set ${number} options: skip or delete`} hitSlop={11} style={{ width: 22 }}>
             <AppText variant="secondary" color={colors.accent} tabular>
               {number}
             </AppText>

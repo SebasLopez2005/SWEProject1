@@ -204,12 +204,12 @@ Single Expo project per plan.md: `src/app` (routes), `src/domain`, `src/data`, `
 
 **Purpose**: performance, density, accessibility and evidence across all stories
 
-- [ ] T073 [P] Add a development-only generator of 30 finished workouts, gated behind `__DEV__` and a Settings "Developer" section hidden in release builds, in src/data/devSeed.ts (needed for SC-003; Constitution "explicitly gated" shortcuts)
-- [ ] T074 Measure SC-003 (one tap, under 0.5 s with 30 workouts) and SC-005 / quickstart scenario 10 (UI-04 density) on the simulator; record results in docs/part3/evidence/p1/README.md
-- [ ] T075 [P] Audit accessibility labels, 44 pt targets and VoiceOver order on all P1 screens; fix in src/ui/ and src/app/ (FR-032)
-- [ ] T076 [P] Write apps/speckit/README.md (setup, scripts, catalog licence and attribution, how to run quickstart) (Constitution I catalog attribution)
-- [ ] T077 Run `npm run typecheck`, `npm run lint`, `npm test` and the full quickstart, including Story 1 in a release build with the network off (a development build cannot run offline because it loads JavaScript from Metro); list anything not verified in docs/part3/evidence/p1/README.md (Constitution VI)
-- [ ] T078 Time one person new to the app (not the developer) starting an ad hoc workout, adding an exercise, recording three sets and finishing without help; record the time and any confusion in docs/part3/evidence/p1/README.md (SC-004)
+- [X] T073 [P] Add a development-only generator of 30 finished workouts, gated behind `__DEV__` and a Settings "Developer" section hidden in release builds, in src/data/devSeed.ts (needed for SC-003; Constitution "explicitly gated" shortcuts)
+- [X] T074 Measure SC-003 (one tap, under 0.5 s with 30 workouts) and SC-005 / quickstart scenario 10 (UI-04 density) on the simulator; record results in docs/part3/evidence/p1/README.md
+- [X] T075 [P] Audit accessibility labels, 44 pt targets and VoiceOver order on all P1 screens; fix in src/ui/ and src/app/ (FR-032)
+- [X] T076 [P] Write apps/speckit/README.md (setup, scripts, catalog licence and attribution, how to run quickstart) (Constitution I catalog attribution)
+- [X] T077 Run `npm run typecheck`, `npm run lint`, `npm test` and the full quickstart, including Story 1 in a release build with the network off (a development build cannot run offline because it loads JavaScript from Metro); list anything not verified in docs/part3/evidence/p1/README.md (Constitution VI)
+- [ ] T078 (open: needs a tester who is new to the app; the developer and the agent cannot stand in) Time one person new to the app (not the developer) starting an ad hoc workout, adding an exercise, recording three sets and finishing without help; record the time and any confusion in docs/part3/evidence/p1/README.md (SC-004)
 
 ---
 
