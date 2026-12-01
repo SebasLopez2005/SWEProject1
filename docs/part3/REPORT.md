@@ -2,7 +2,18 @@
 
 Team: Sebastian Lopez and Diego Bonilla. Due December 4, 2026.
 
-Status: in progress. Each section is filled as its pull requests merge.
+**Status (December 1, 2026).** Slice P1, offline workout recording, is fully specified,
+planned, broken into tasks, analyzed and built.
+
+- **Tasks and tests:** 77 of 78 tasks are done and 104 automated tests pass.
+- **App:** it runs on the iPhone 17 Pro simulator, including a Release build with no development
+  server.
+- **Open task:** T078 needs a tester who has never used the app.
+- **Later slices:** P2–P5 (accounts and sync, history, progress, goals) have not been specified
+  yet. Section 8 lists every gap.
+
+Every step has its own pull request ([§7](#7-links)), and every prompt is recorded word for word
+in [`prompts/`](prompts).
 
 ## 1. Repository and tooling
 
@@ -40,7 +51,58 @@ Feature slices follow constitution Principle VII (P1 → P5).
 
 | Slice | Spec | Prompt | Requirements | State |
 | --- | --- | --- | --- | --- |
-| P1 Offline workout recording | [`specs/001-offline-workout-recording/spec.md`](../../apps/speckit/specs/001-offline-workout-recording/spec.md) | [03](prompts/03-spec-p1-workout-recording.md) | FW-01–08, FW-10, FW-11, FW-25–31, TR-01–03, BL-06 | Clarified (5 questions, [04](prompts/04-clarify-p1.md)); planned ([05](prompts/05-plan-p1.md)) |
+| P1 Offline workout recording | [`specs/001-offline-workout-recording/spec.md`](../../apps/speckit/specs/001-offline-workout-recording/spec.md) | [03](prompts/03-spec-p1-workout-recording.md) | FW-01–08, FW-10, FW-11, FW-25–31, TR-01–03, BL-06 | Clarified, planned, tasked, analyzed, implemented (77/78 tasks) |
+| P2 Accounts and sync | — | — | FW-09, sign-in from `SCOPE.md` | Not specified yet (§8) |
+| P3 History, corrections, exercise library | — | — | FW-12–19, TR-06, TR-06A | Not specified yet (§8) |
+| P4 Progress, muscle map, reports | — | — | FW-20–24, TR-07, TR-07A, TR-08 | Not specified yet (§8) |
+| P5 Goals, export, bodyweight, reminders | — | — | TR-09–TR-13 | Not specified yet (§8) |
+| Unassigned: warm-up and mobility | — | — | TR-04, TR-05 | No slice yet; team decision (§8) |
+
+**Full P1 prompt** (feature description given to `/speckit-specify`; the record with its
+context table is [prompt 03](prompts/03-spec-p1-workout-recording.md)):
+
+```text
+P1 slice from the constitution: a lifter records a workout on their phone with no connection,
+either ad hoc or from a planned routine, and never loses a confirmed set.
+
+Cover these approved requirements, and cite their IDs in the spec:
+- FW-01 start a workout and add exercises as I go; FW-08 record a workout on an earlier date
+  (no future dates).
+- FW-02 record a set with prefill, FW-03 the form matches the exercise type (weight+reps,
+  reps only, seconds), FW-04 see previous performance, FW-05 correct or remove a set or entry
+  with confirmation and immediate undo.
+- TR-01 routines with ordered exercises, set count, rep or time targets, optional load and unit,
+  optional target RIR range and optional rest; FW-25 save a finished workout as a routine,
+  FW-26 start from a routine, FW-27 create and edit a routine, FW-28 delete a routine.
+- TR-02 planned set rows with target, actual inputs and Mark done; pending, done or skipped;
+  prefills are suggestions; extra sets allowed. Inline rows with one check-mark (BL-06).
+- TR-03 rest countdown inside the app after a working set (pause, resume, add time, skip).
+- FW-06 finish with a plain summary; planned finish needs one completed working set and a
+  confirmation that turns pending rows into skips. FW-07 resume or discard an unfinished workout
+  after the app is closed or the phone restarts.
+- FW-10 choose kg or lb, FW-30 show the equivalent unit, FW-31 enter a set in either unit.
+- FW-11 find an exercise in the bundled catalog by part of its name or muscle, recent first.
+- FW-29 larger text up to 200 %.
+
+Keep the rules from docs/part2/design/CONTRACTS.md "Domain validation" (weight 0–999.9 in the
+entered unit, reps 1–999, seconds >= 1, names 1–60 characters, ad hoc finish needs a recorded set,
+planned finish needs a completed working set, a used exercise type is immutable).
+
+Out of this slice (later slices): accounts and cloud sync (P2), history browsing, editing
+finished workouts and custom exercises (P3), graphs, muscle map and reports (P4), goals, export,
+bodyweight, reminders and the Lock Screen countdown (P5). The P1 app must work fully on one
+device without an account, while keeping every confirmed change ready to upload later.
+```
+
+**Context added, and why:**
+
+- **Requirement IDs, each with a one-line meaning.** SpecKit sees only the prompt and the
+  constitution. The IDs keep the spec traceable and stop it from inventing features.
+- **The `CONTRACTS.md` validation limits.** These are numbers the spec would otherwise guess.
+- **An explicit list of what belongs to later slices.** It keeps P1 small enough to build and
+  demonstrate first, as Principle VII requires.
+- **"Ready to upload later".** Principle II requires the outbox from the first slice, so P2 does
+  not have to rewrite storage.
 
 **P1, first generation.** The prompt listed each requirement ID with its meaning, the
 `CONTRACTS.md` validation limits, and what belongs to later slices. The spec has five
@@ -80,6 +142,45 @@ rules, a data layer behind a `SqlDriver` port, and a small UI kit. The key choic
 
 The raw template from `setup-plan.sh` is committed separately, so the PR diff shows everything
 the plan filled in.
+
+**Full P1 plan prompt** ([prompt 05](prompts/05-plan-p1.md)):
+
+```text
+/speckit-plan
+Plan P1 as a new Expo app in apps/speckit using the fixed stack from the constitution
+(Expo SDK, React Native, TypeScript, Expo Router, expo-sqlite; no server in this slice).
+Check current package versions instead of assuming them. Use the local transaction and sync
+protocol, storage rules and domain validation in docs/part2/design/CONTRACTS.md, and the data
+model diagrams 04-data-model.mmd and 05-training-data.mmd, reduced to what P1 needs.
+Requirements for the design:
+- repository tests must run the same SQL as the device (Constitution VI);
+- every confirmed change writes an immutable outbox snapshot that P2 can upload unchanged,
+  and the device-only owner can be handed to the first account once (clarification 2);
+- the catalog is the pinned Free Exercise DB revision, verified by SHA-256, bundled for offline
+  first launch;
+- avoid the whole-app reloads that made the Part 2 apps feel laggy (UI-05).
+Fill the Constitution Check for all seven principles before and after design.
+```
+
+**Context added, and why:**
+
+- **"Check current versions".** Guessing package versions would date the plan, so we checked
+  npm. Expo 58.1.0 is the stable release; 59 is only a canary.
+- **`CONTRACTS.md` and the two data-model diagrams.** They already define the transaction,
+  outbox, validation and ownership rules, so the plan reduces them to P1 instead of inventing
+  new ones.
+- **Same-SQL testing.** Without it the plan would mock the database, and the durability rule
+  could not be tested automatically.
+- **Clarification 2.** It changes storage now: an `owner_id` that can be reassigned once.
+- **The UI-05 lag lesson.** It led to scoped change events (R9).
+
+**Plan changes made during implementation.**
+
+- The routes became `(tabs)/{train,routines,settings}/_layout.tsx`. On iOS 26, native
+  large titles need a stack inside each tab.
+- A root `index.tsx` redirect was added.
+
+Both changes went into `plan.md` in the PR that found them.
 
 ## 5. Task samples
 
@@ -134,10 +235,127 @@ Implementation exposed four problems the artifacts had not predicted (an npm pee
 
 ## 6. Research, data model and other artifacts
 
-To be completed.
+`/speckit-plan` produced five artifacts next to the spec. We kept each one and edited it
+whenever implementation proved it wrong. Every artifact lives in
+[`specs/001-offline-workout-recording/`](../../apps/speckit/specs/001-offline-workout-recording/).
+
+### 6.1 research.md: 13 decisions, each with rationale and rejected alternatives
+
+| # | Decision | Why it matters | Changed during implementation? |
+| --- | --- | --- | --- |
+| R1 | Expo SDK 58, React Native 0.88, React 19.3, Expo Router native tabs | Current stable versions, confirmed on npm rather than assumed | **Yes.** An npm peer conflict (react 19.3.0 vs a transitive 19.3.1 peer) was solved with `legacy-peer-deps` and written into R1 (T001). |
+| R2 | `expo-sqlite`, WAL, one exclusive transaction per change | A confirmed set is never half-written (Principle II) | No |
+| R3 | A `SqlDriver` port with a `node:sqlite` adapter for tests | Tests run the device's SQL, so durability is tested, not mocked | No; 104 tests run on it |
+| R4 | UUID v4 for records; UUID v5 for catalog IDs from a fixed namespace | Stable exercise IDs across catalog rebuilds | No |
+| R5 | `owner_id = device` plus an outbox of immutable snapshots | P2 can upload without rewriting storage (clarification 2) | No |
+| R6 | Pinned Free Exercise DB revision, SHA-256 check, logging-type rule | Offline first launch with exact provenance | **Yes.** The rule sent Hang Clean and "Push Up to Side Plank" to timed sets. The "hang" keyword was removed and one override added; the counts (650/102/124) were recorded. |
+| R7 | Weights as integer tenths of the entered unit; conversion only for display | No rounding drift (SC-007) | No; the five-switch test proves it |
+| R8 | Rest stored as a deadline (running) or remaining time (paused) | The countdown survives a force-quit | **Yes.** Ad hoc workouts cannot know whether another set remains, so rest now starts after every ad hoc set (T057). |
+| R9 | Scoped change events; screens reload only their scope, and only when focused | Fixes the lag of the Part 2 apps (UI-05) | No; measured at 41–64 ms per set |
+| R10 | In-app text scale 100–200 % | FW-29 at a predictable layout | Partly. The 200 % pass (T071) produced layout rules in `kit.tsx`. |
+| R11 | Dark theme, Liquid Glass with a solid fallback | Native iOS 26 look | No |
+| R12 | Vitest for domain and repository; simulator for UI; device-only items marked unverified | Constitution VI | No |
+| R13 | In-app day stepper for earlier dates | **Added during T064.** Avoided a new native date-picker dependency and makes future dates impossible to choose. | New |
+
+### 6.2 data-model.md: tables, rules and state machines
+
+- **Entities.** `profile`, `settings`, `exercise` (catalog, read-only), `workout`, `entry`,
+  `set_row`, `routine` with `routine_item`, `device_state` (never synced: rest countdown and the
+  undo snapshot) and `outbox`.
+- **Key rules.**
+  - There is one active workout per owner, enforced by a partial unique index.
+  - Loads are integer tenths plus a unit.
+  - Workout dates are `YYYY-MM-DD` strings, so a timezone change never moves them.
+  - Routines are copied into the workout when it starts, so editing a routine never changes
+    past workouts.
+- **State machines.**
+  - Workout: active → finished, or discarded.
+  - Set row: pending → done or skipped, with undo.
+  - Rest: none → running ⇄ paused → done.
+- **Change made during US2.** An undone planned row keeps its last values as a draft. The undo
+  snapshot is cleared by the next change or by leaving the screen. The analyze round fixed the
+  wording in the spec and the data model together.
+
+### 6.3 contracts/
+
+| File | Contents | How it was used |
+| --- | --- | --- |
+| [`repository.md`](../../apps/speckit/specs/001-offline-workout-recording/contracts/repository.md) | Every read and mutation, its errors and the change scopes it emits | The repository API was built to this table; `setEntryUnit` and the reuse methods match it. |
+| [`outbox-operation.schema.json`](../../apps/speckit/specs/001-offline-workout-recording/contracts/outbox-operation.schema.json) | JSON Schema for one pending change | Tests validate every operation against it with `ajv`. |
+| [`screens.md`](../../apps/speckit/specs/001-offline-workout-recording/contracts/screens.md) | Route map, set-row layout and the save-state label | Guided the screens. The 150 % wrap rule came from here. |
+
+### 6.4 quickstart.md and checklists
+
+- **quickstart.md.** Setup, automated checks and ten simulator scenarios mapped to the success
+  criteria. Each story's last task runs its scenarios. The results and 45 screenshots are in
+  [`evidence/p1`](evidence/p1/README.md).
+- **checklists/requirements.md.** SpecKit's spec-quality checklist, 16 of 16 items passing
+  before planning.
+- **Extra content from earlier deliverables.** The 31 FW stories, TR-01–TR-13, `CONTRACTS.md`
+  and the indexed Mermaid diagrams in [`docs/part2/design`](../part2/design) were inputs to the
+  constitution and plan prompts. Diagrams 04 and 05 (data model) were reduced to the P1 tables.
 
 ## 7. Links
 
-- Repository: https://github.com/SebasLopez2005/SWEProject1
-- Walkthrough video: to be added.
-- Demo video: to be added.
+- **Repository:** https://github.com/SebasLopez2005/SWEProject1. The SpecKit app is in
+  [`apps/speckit`](../../apps/speckit); its README covers setup and running.
+- **Walkthrough video (≤ 10 min):** link to be added after recording. Script:
+  [`videos/walkthrough-script.md`](videos/walkthrough-script.md).
+- **Demo video (≤ 10 min):** link to be added after recording. Script:
+  [`videos/demo-script.md`](videos/demo-script.md).
+- **Evidence:** [`evidence/p1/README.md`](evidence/p1/README.md).
+
+**Pull requests, one per SpecKit step, stacked in order:**
+
+| PR | Step |
+| --- | --- |
+| [#55](https://github.com/SebasLopez2005/SWEProject1/pull/55) | SpecKit 1.4.5 init, unmodified defaults (baseline for every diff) |
+| [#56](https://github.com/SebasLopez2005/SWEProject1/pull/56) | Constitution v1.0.0 |
+| [#57](https://github.com/SebasLopez2005/SWEProject1/pull/57) | Constitution v1.1.0, review round |
+| [#58](https://github.com/SebasLopez2005/SWEProject1/pull/58) | Spec 001, P1 |
+| [#59](https://github.com/SebasLopez2005/SWEProject1/pull/59) | Clarify 001 |
+| [#60](https://github.com/SebasLopez2005/SWEProject1/pull/60) | Plan 001 with research, data model, contracts, quickstart |
+| [#61](https://github.com/SebasLopez2005/SWEProject1/pull/61) | Tasks 001 |
+| [#62](https://github.com/SebasLopez2005/SWEProject1/pull/62) | Analyze 001 and remediation |
+| [#63](https://github.com/SebasLopez2005/SWEProject1/pull/63) | Constitution v1.1.1 |
+| [#64](https://github.com/SebasLopez2005/SWEProject1/pull/64) | Implement Setup and Foundation (T001–T026) |
+| [#65](https://github.com/SebasLopez2005/SWEProject1/pull/65) | Implement US1, ad hoc logging (T027–T043) |
+| [#66](https://github.com/SebasLopez2005/SWEProject1/pull/66) | Implement US2, routines (T044–T053) |
+| [#67](https://github.com/SebasLopez2005/SWEProject1/pull/67) | Implement US3, rest (T054–T060) |
+| [#68](https://github.com/SebasLopez2005/SWEProject1/pull/68) | Implement US4, reuse and catch-up (T061–T065) |
+| [#69](https://github.com/SebasLopez2005/SWEProject1/pull/69) | Implement US5, units and text size (T066–T072) |
+| [#70](https://github.com/SebasLopez2005/SWEProject1/pull/70) | Implement Polish (T073–T077) |
+| [#71](https://github.com/SebasLopez2005/SWEProject1/pull/71) | Report completion and video scripts |
+
+## 8. Gaps and how the artifacts were adjusted
+
+### 8.1 Gaps found while building P1, and the artifact each one changed
+
+| Found in | Gap | Adjustment |
+| --- | --- | --- |
+| Analyze | Constitution I could not be met by setup tasks | Constitution v1.1.1 |
+| Analyze | The US1 MVP could not build without the later tabs | T025 creates placeholder tabs; tasks.md updated |
+| Analyze | SC-004 had no task | T078 added |
+| T001 | npm peer conflict | research R1 and `.npmrc` |
+| T005 | The catalog rule misclassified hang and plank variants | research R6 rule and override |
+| T041 | Large titles invisible inside plain tabs | plan.md structure, with a stack per tab |
+| T041 | Unmatched route at `/` | `index.tsx` redirect, recorded in plan.md |
+| US2 | Undo of a planned row lost its values | data-model.md undo rule |
+| US3 | "Another working set remains" is undefined for ad hoc workouts | research R8 |
+| US4 | No date-picker dependency in the plan | research R13 (day stepper) |
+| US5 | The text-size picker wrapped at 200 %; rest bar, lists and editor clipped | T071 fixes, recorded in prompt 14 |
+| Polish | Number fields and segments below 44 pt | T075 fixes |
+
+### 8.2 Open gaps (not hidden)
+
+- **P2–P5 are not specified or built.** The app works fully as P1: offline logging, routines,
+  rest, reuse, units and text size. Accounts and sync, history and corrections, progress
+  graphs, the muscle map and reports, and goals/export/reminders are not built. The constitution
+  orders them, and each needs its own specify → plan → tasks → implement cycle.
+- **TR-04/TR-05 (warm-up, mobility)** have no slice. Assigning them is a team decision.
+- **T078 / SC-004.** First-time-user timing needs a tester new to the app.
+- **Device-only checks.**
+  - An airplane-mode run on a physical iPhone has not been done. The Release build ran without
+    a development server, but the host network was on.
+  - No VoiceOver pass has been done.
+  - Release-build timing has not been measured.
