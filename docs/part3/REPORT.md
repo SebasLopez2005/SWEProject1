@@ -325,7 +325,7 @@ whenever implementation proved it wrong. Every artifact lives in
 | [#68](https://github.com/SebasLopez2005/SWEProject1/pull/68) | Implement US4, reuse and catch-up (T061–T065) |
 | [#69](https://github.com/SebasLopez2005/SWEProject1/pull/69) | Implement US5, units and text size (T066–T072) |
 | [#70](https://github.com/SebasLopez2005/SWEProject1/pull/70) | Implement Polish (T073–T077) |
-| this PR | Report completion and video scripts |
+| [#71](https://github.com/SebasLopez2005/SWEProject1/pull/71) | Report completion and video scripts |
 
 ## 8. Gaps and how the artifacts were adjusted
 
