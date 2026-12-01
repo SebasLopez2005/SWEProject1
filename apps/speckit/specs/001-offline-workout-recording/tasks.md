@@ -33,12 +33,12 @@ Single Expo project per plan.md: `src/app` (routes), `src/domain`, `src/data`, `
 
 **Purpose**: Project initialization and basic structure
 
-- [ ] T001 Create the Expo SDK 58 app in `apps/speckit` with `create-expo-app` (TypeScript template), keeping `.specify/` and `specs/`; set name "Fitness & Workout Log", slug `fitness-workout-log-speckit`, iOS bundle ID `com.swiftlycr.fitnesslog.speckit`, dark `userInterfaceStyle` in app.json (research R1)
-- [ ] T002 Install `expo-router`, `expo-sqlite`, `expo-crypto`, `expo-glass-effect`, `expo-haptics` with `npx expo install`, and `vitest` as a dev dependency, in package.json (research R1, R2, R4, R11)
-- [ ] T003 [P] Configure strict TypeScript in tsconfig.json and ESLint (eslint-config-expo) in eslint.config.js; add `typecheck`, `lint`, `test` scripts to package.json (Constitution VI)
-- [ ] T004 [P] Configure Vitest for Node (no React Native) in vitest.config.ts, including `tests/**/*.test.ts` (research R3)
-- [ ] T005 [P] Write the catalog builder in scripts/build-catalog.mjs per research R6: download the pinned revision, fail if SHA-256 differs, map logging type with the rule and override list, write assets/catalog/exercises.json (fields from `data-model.md` exercise.id, exercise.source_id, exercise.logging_type, exercise.primary_muscles, exercise.secondary_muscles, exercise.instructions); add `catalog:build` script
-- [ ] T006 Run `npm run catalog:build`, commit assets/catalog/exercises.json and record the exercise count and logging-type counts in specs/001-offline-workout-recording/research.md R6 (research R6)
+- [X] T001 Create the Expo SDK 58 app in `apps/speckit` with `create-expo-app` (TypeScript template), keeping `.specify/` and `specs/`; set name "Fitness & Workout Log", slug `fitness-workout-log-speckit`, iOS bundle ID `com.swiftlycr.fitnesslog.speckit`, dark `userInterfaceStyle` in app.json (research R1)
+- [X] T002 Install `expo-router`, `expo-sqlite`, `expo-crypto`, `expo-glass-effect`, `expo-haptics` with `npx expo install`, and `vitest` as a dev dependency, in package.json (research R1, R2, R4, R11)
+- [X] T003 [P] Configure strict TypeScript in tsconfig.json and ESLint (eslint-config-expo) in eslint.config.js; add `typecheck`, `lint`, `test` scripts to package.json (Constitution VI)
+- [X] T004 [P] Configure Vitest for Node (no React Native) in vitest.config.ts, including `tests/**/*.test.ts` (research R3)
+- [X] T005 [P] Write the catalog builder in scripts/build-catalog.mjs per research R6: download the pinned revision, fail if SHA-256 differs, map logging type with the rule and override list, write assets/catalog/exercises.json (fields from `data-model.md` exercise.id, exercise.source_id, exercise.logging_type, exercise.primary_muscles, exercise.secondary_muscles, exercise.instructions); add `catalog:build` script
+- [X] T006 Run `npm run catalog:build`, commit assets/catalog/exercises.json and record the exercise count and logging-type counts in specs/001-offline-workout-recording/research.md R6 (research R6)
 
 ---
 
