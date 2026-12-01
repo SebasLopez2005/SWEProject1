@@ -26,11 +26,16 @@ function AppStack() {
           headerTitleStyle: { color: colors.text },
           headerShadowVisible: false,
           contentStyle: { backgroundColor: colors.canvas },
+          // Keep light status-bar text on every pushed screen (dark theme, UI-01).
+          statusBarStyle: 'light',
         }}
       >
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Protected guard={settings.unit !== null}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="workout/index" options={{ title: 'Workout', headerBackTitle: 'Train' }} />
+          <Stack.Screen name="workout/summary/[id]" options={{ title: 'Workout saved' }} />
+          <Stack.Screen name="exercise-picker" options={{ title: 'Add exercise', presentation: 'modal' }} />
         </Stack.Protected>
         <Stack.Protected guard={settings.unit === null}>
           <Stack.Screen name="onboarding/unit" options={{ headerShown: false }} />

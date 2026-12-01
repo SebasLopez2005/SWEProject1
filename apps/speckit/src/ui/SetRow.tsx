@@ -1,0 +1,236 @@
+// T038 — inline set row (FR-003–FR-005, BL-06): fields for the exercise's logging type,
+// prefilled suggestions, one check-mark to record, inline validation, and a row menu for
+// recorded sets. Values stay on the row if saving fails (FR-012).
+import * as Haptics from 'expo-haptics';
+import { useState } from 'react';
+import { ActionSheetIOS, Alert, Platform, Pressable, View } from 'react-native';
+import { formatTenths, parseLoad } from '../domain/units';
+import type { Actuals, LoggingType, Unit } from '../domain/types';
+import type { SetView } from '../data/repository';
+import { AppText, NumberField, useTextScale } from './kit';
+import { colors, MIN_TARGET, radius, space } from './theme';
+
+export type RowValues = { load: string; reps: string; seconds: string; rir: string };
+
+export function valuesFrom(v: { loadTenths?: number | null; reps?: number | null; seconds?: number | null; rir?: number | null }): RowValues {
+  return {
+    load: v.loadTenths != null ? formatTenths(v.loadTenths) : '',
+    reps: v.reps != null ? String(v.reps) : '',
+    seconds: v.seconds != null ? String(v.seconds) : '',
+    rir: v.rir != null ? String(v.rir) : '',
+  };
+}
+
+const intOrNull = (t: string) => (t.trim() === '' ? null : /^\d+$/.test(t.trim()) ? Number(t.trim()) : NaN);
+
+export function toActuals(type: LoggingType, unit: Unit, v: RowValues): Actuals {
+  return {
+    loadTenths: type === 'weight_reps' ? (v.load.trim() === '' ? null : (parseLoad(v.load) ?? NaN)) : null,
+    unit,
+    reps: type === 'seconds' ? null : intOrNull(v.reps),
+    seconds: type === 'seconds' ? intOrNull(v.seconds) : null,
+    rir: type === 'seconds' ? null : intOrNull(v.rir),
+  };
+}
+
+export function SetRow({
+  number,
+  loggingType,
+  unit,
+  set,
+  initial,
+  equivalent,
+  onRecord,
+  onDelete,
+}: {
+  number: number;
+  loggingType: LoggingType;
+  unit: Unit;
+  /** A recorded set, or null for the draft row. */
+  set: SetView | null;
+  /** Prefill for the draft row. */
+  initial?: RowValues;
+  /** "(132.3 lb)" text for a recorded weighted set. */
+  equivalent?: string | null;
+  onRecord: (actuals: Actuals) => Promise<string | null>;
+  onDelete?: () => void;
+}) {
+  const scale = useTextScale();
+  const [editing, setEditing] = useState(set === null);
+  const [values, setValues] = useState<RowValues>(initial ?? { load: '', reps: '', seconds: '', rir: '' });
+  const [error, setError] = useState<{ field: string; message: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  // The suggestion for a draft row arrives after it mounts; adopt it when it changes
+  // (React's "adjusting state when a prop changes" pattern, no effect needed).
+  const [seenInitial, setSeenInitial] = useState(initial);
+  if (set === null && initial && initial !== seenInitial) {
+    setSeenInitial(initial);
+    setValues(initial);
+  }
+
+  const wide = scale > 1.5;
+  const done = set?.state === 'done' && !editing;
+
+  const submit = async () => {
+    if (busy) return;
+    setBusy(true);
+    const message = await onRecord(toActuals(loggingType, unit, values));
+    setBusy(false);
+    if (message) {
+      const [field, ...rest] = message.split('|');
+      setError({ field, message: rest.join('|') || field });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => undefined);
+      return;
+    }
+    setError(null);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
+    if (set) setEditing(false);
+  };
+
+  const openMenu = () => {
+    const actions = ['Edit', 'Delete set', 'Cancel'];
+    const handle = (i: number) => {
+      if (i === 0) {
+        setValues(valuesFrom({ loadTenths: set?.actualLoadTenths, reps: set?.actualReps, seconds: set?.actualSeconds, rir: set?.actualRir }));
+        setEditing(true);
+      }
+      if (i === 1) onDelete?.();
+    };
+    if (Platform.OS === 'ios') {
+      ActionSheetIOS.showActionSheetWithOptions({ options: actions, destructiveButtonIndex: 1, cancelButtonIndex: 2, title: `Set ${number}` }, handle);
+    } else {
+      Alert.alert(`Set ${number}`, undefined, [
+        { text: 'Edit', onPress: () => handle(0) },
+        { text: 'Delete set', style: 'destructive', onPress: () => handle(1) },
+        { text: 'Cancel', style: 'cancel' },
+      ]);
+    }
+  };
+
+  const field = (key: keyof RowValues, label: string, placeholder: string, width: number, decimal = false) => (
+    <NumberField
+      value={values[key]}
+      onChangeText={(t) => setValues((v) => ({ ...v, [key]: t }))}
+      accessibilityLabel={`Set ${number} ${label}`}
+      placeholder={placeholder}
+      decimal={decimal}
+      width={width}
+      invalid={error?.field === key || (key === 'load' && error?.field === 'unit')}
+      returnKeyType="done"
+      onSubmitEditing={submit}
+    />
+  );
+
+  if (done && set) {
+    const summary =
+      loggingType === 'weight_reps'
+        ? `${formatTenths(set.actualLoadTenths ?? 0)} ${set.actualUnit} × ${set.actualReps}`
+        : loggingType === 'reps'
+          ? `${set.actualReps} reps`
+          : `${set.actualSeconds} s`;
+    return (
+      <Pressable
+        onPress={openMenu}
+        accessibilityRole="button"
+        accessibilityLabel={`Set ${number}, ${summary}${set.actualRir != null ? `, RIR ${set.actualRir}` : ''}, recorded. Opens edit and delete.`}
+        style={{
+          minHeight: MIN_TARGET,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: space.sm,
+          paddingHorizontal: space.sm,
+          borderRadius: radius.sm,
+          backgroundColor: colors.successSoft,
+        }}
+      >
+        <AppText variant="secondary" color={colors.muted} tabular style={{ width: 22 }}>
+          {number}
+        </AppText>
+        <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: space.xs }}>
+          <AppText tabular weight="600">
+            {summary}
+          </AppText>
+          {equivalent ? (
+            <AppText variant="secondary" color={colors.muted} tabular>
+              {equivalent}
+            </AppText>
+          ) : null}
+          {set.actualRir != null ? (
+            <AppText variant="secondary" color={colors.muted}>
+              RIR {set.actualRir}
+            </AppText>
+          ) : null}
+        </View>
+        <AppText color={colors.success} weight="700">
+          ✓
+        </AppText>
+      </Pressable>
+    );
+  }
+
+  return (
+    <View style={{ gap: 4 }}>
+      <View style={{ minHeight: MIN_TARGET, flexDirection: 'row', flexWrap: wide ? 'wrap' : 'nowrap', alignItems: 'center', gap: space.sm, paddingHorizontal: space.sm }}>
+        <AppText variant="secondary" color={colors.muted} tabular style={{ width: 22 }}>
+          {number}
+        </AppText>
+        {loggingType === 'weight_reps' ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            {field('load', `weight in ${unit}`, '0', 64, true)}
+            <AppText variant="secondary" color={colors.muted}>
+              {unit}
+            </AppText>
+          </View>
+        ) : null}
+        {loggingType !== 'seconds' ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            {field('reps', 'reps', '0', 52)}
+            <AppText variant="secondary" color={colors.muted}>
+              reps
+            </AppText>
+          </View>
+        ) : (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            {field('seconds', 'seconds', '0', 60)}
+            <AppText variant="secondary" color={colors.muted}>
+              s
+            </AppText>
+          </View>
+        )}
+        {loggingType !== 'seconds' ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            {field('rir', 'reps in reserve, optional', 'RIR', 44)}
+          </View>
+        ) : null}
+        <View style={{ flex: 1 }} />
+        <Pressable
+          onPress={submit}
+          disabled={busy}
+          accessibilityRole="button"
+          accessibilityLabel={set ? `Save set ${number}` : `Record set ${number}`}
+          hitSlop={6}
+          style={({ pressed }) => ({
+            width: MIN_TARGET,
+            height: MIN_TARGET - 6,
+            borderRadius: radius.md,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: pressed ? colors.surfacePressed : colors.accentSoft,
+            borderWidth: 1,
+            borderColor: colors.accent,
+          })}
+        >
+          <AppText color={colors.accent} weight="800">
+            ✓
+          </AppText>
+        </Pressable>
+      </View>
+      {error ? (
+        <AppText variant="secondary" color={colors.danger} style={{ marginLeft: 30 }} accessibilityLabel={`Not recorded. ${error.message}`}>
+          {error.message}
+        </AppText>
+      ) : null}
+    </View>
+  );
+}

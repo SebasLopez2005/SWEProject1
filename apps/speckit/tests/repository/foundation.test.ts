@@ -1,16 +1,10 @@
 // T010 — repository foundation (FR-013, FR-017, Constitution II).
-import Ajv2020 from 'ajv/dist/2020';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Repository } from '../../src/data/repository';
 import { createNodeDriver } from '../nodeDriver';
 import { CATALOG, makeClock, makeDeps, openRepo, tempDbPath } from '../helpers';
+import { validateOperation } from '../schema';
 
-const schema = JSON.parse(
-  readFileSync(join(__dirname, '../../specs/001-offline-workout-recording/contracts/outbox-operation.schema.json'), 'utf8'),
-);
-export const validateOperation = new Ajv2020({ strict: false, validateFormats: false }).compile(schema);
 
 describe('repository foundation', () => {
   it('migrates once and is idempotent when reopened', async () => {
