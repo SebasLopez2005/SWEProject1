@@ -668,4 +668,41 @@ export class Repository {
   undoSet(setId: string) {
     return this.changeSetState(setId, 'done', 'pending', ['activeWorkout', 'rest']);
   }
+
+  // ---------------------------------------------------------------------------------------
+  // Reuse (User Story 4).
+
+  /**
+   * FR-025: routine items from a finished workout, in the order performed. Each exercise keeps its
+   * number of completed sets; the rep or time target comes from the last completed set; loads
+   * become targets only when `useResultsAsTargets` is on. Exercises without a completed set are
+   * left out. Shown to the lifter for review before saving.
+   */
+  async previewRoutineFromWorkout(workoutId: string, opts: { useResultsAsTargets: boolean }): Promise<RoutineItemInput[]> {
+    const w = await this.requireWorkout(this.db, workoutId);
+    if (w.state !== 'finished') throw new RepositoryError('VALIDATION', 'Finish the workout before saving it as a routine.', 'workout');
+    return w.entries
+      .map((e) => ({ e, done: e.sets.filter((s) => s.state === 'done') }))
+      .filter(({ done }) => done.length > 0)
+      .map(({ e, done }) => {
+        const last = done[done.length - 1];
+        const type = e.exercise.loggingType;
+        return {
+          exerciseId: e.exercise.id,
+          setCount: Math.min(done.length, 20),
+          targetReps: type === 'seconds' ? null : last.actualReps,
+          targetSeconds: type === 'seconds' ? last.actualSeconds : null,
+          targetLoadTenths: opts.useResultsAsTargets && type === 'weight_reps' ? last.actualLoadTenths : null,
+          targetUnit: opts.useResultsAsTargets && type === 'weight_reps' ? last.actualUnit : null,
+          restMode: e.restMode,
+          restSeconds: e.restMode === 'custom' ? e.restSeconds : null,
+        };
+      });
+  }
+
+  /** FR-025: save the reviewed preview as a new routine (name rules from FR-019). */
+  async saveWorkoutAsRoutine(workoutId: string, opts: { name: string; useResultsAsTargets: boolean }): Promise<RoutineView> {
+    const items = await this.previewRoutineFromWorkout(workoutId, { useResultsAsTargets: opts.useResultsAsTargets });
+    return this.saveRoutine({ name: opts.name, items });
+  }
 }

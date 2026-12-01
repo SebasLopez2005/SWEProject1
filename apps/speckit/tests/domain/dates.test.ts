@@ -1,6 +1,6 @@
 // T007 — calendar dates (FR-011, Constitution IV).
 import { describe, expect, it } from 'vitest';
-import { isFutureDate, isValidDateString, toDateString, todayLocal } from '../../src/domain/dates';
+import { addDays, formatDayDate, isFutureDate, isValidDateString, toDateString, todayLocal } from '../../src/domain/dates';
 
 describe('dates', () => {
   it('formats a local date as YYYY-MM-DD', () => {
@@ -28,5 +28,17 @@ describe('dates', () => {
   it('a stored date string never shifts with timezone (pure string comparison)', () => {
     // Constitution IV: dates are strings, so no Date parsing is involved in comparisons.
     expect(isFutureDate('2026-11-30', '2026-11-29')).toBe(true);
+  });
+});
+
+
+describe('earlier-date stepper helpers', () => {
+  it('steps calendar days across month and year ends', () => {
+    expect(addDays('2026-12-01', -1)).toBe('2026-11-30');
+    expect(addDays('2027-01-01', -1)).toBe('2026-12-31');
+    expect(addDays('2026-11-27', 3)).toBe('2026-11-30');
+  });
+  it('names the weekday', () => {
+    expect(formatDayDate('2026-11-27')).toBe('Fri, Nov 27');
   });
 });

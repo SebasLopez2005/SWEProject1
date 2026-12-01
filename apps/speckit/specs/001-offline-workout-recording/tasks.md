@@ -168,14 +168,14 @@ Single Expo project per plan.md: `src/app` (routes), `src/domain`, `src/data`, `
 
 ### Tests for User Story 4 (write first, expect failures)
 
-- [ ] T061 [P] [US4] Write repository tests for `saveWorkoutAsRoutine` (order, set counts, targets with and without results as loads, name rules) and for an earlier-date workout (future date rejected, `data-model.md` workout.started_at null, duration "Not recorded") in tests/repository/reuse.test.ts (FR-011, FR-025)
+- [X] T061 [P] [US4] Write repository tests for `saveWorkoutAsRoutine` (order, set counts, targets with and without results as loads, name rules) and for an earlier-date workout (future date rejected, `data-model.md` workout.started_at null, duration "Not recorded") in tests/repository/reuse.test.ts (FR-011, FR-025)
 
 ### Implementation for User Story 4
 
-- [ ] T062 [US4] Implement `saveWorkoutAsRoutine` and `startWorkout({ date })` for `data-model.md` workout.workout_date in src/data/repository.ts
-- [ ] T063 [P] [US4] Add "Save as routine" (name field, review list, "use results as targets" switch) to src/app/workout/summary/[id].tsx (FR-025)
-- [ ] T064 [P] [US4] Add "Log an earlier workout" with a date picker that disables future dates to src/app/(tabs)/train/index.tsx (FR-011)
-- [ ] T065 [US4] Run quickstart scenario 7 on the simulator; save screenshots in docs/part3/evidence/p1/
+- [X] T062 [US4] Implement `saveWorkoutAsRoutine` and `startWorkout({ date })` for `data-model.md` workout.workout_date in src/data/repository.ts
+- [X] T063 [P] [US4] Add "Save as routine" (name field, review list, "use results as targets" switch) to src/app/workout/summary/[id].tsx (FR-025)
+- [X] T064 [P] [US4] Add "Log an earlier workout" with a date picker that disables future dates to src/app/(tabs)/train/index.tsx (FR-011)
+- [X] T065 [US4] Run quickstart scenario 7 on the simulator; save screenshots in docs/part3/evidence/p1/
 
 ---
 

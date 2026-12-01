@@ -3,7 +3,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { formatShortDate, todayLocal } from '../../../domain/dates';
+import { addDays, formatDayDate, formatShortDate, todayLocal } from '../../../domain/dates';
 import { RepositoryError } from '../../../data/repository';
 import { useScoped, useSession } from '../../../state/session';
 import { describeItem } from '../../../ui/describe';
@@ -17,7 +17,22 @@ export default function Train() {
     routines: await repo.listRoutines(),
   }));
   const [error, setError] = useState<string | null>(null);
+  const [earlier, setEarlier] = useState<string | null>(null);
   const active = data?.active ?? null;
+  const today = todayLocal();
+
+  // FR-011: an in-app day stepper that cannot pass today (research R13).
+  const logEarlier = async () => {
+    if (!earlier) return;
+    try {
+      setError(null);
+      await repo.startWorkout({ date: earlier });
+      setEarlier(null);
+      router.push('/workout');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Not saved. Try again.');
+    }
+  };
   const routines = data?.routines ?? [];
 
   const startRoutine = async (id: string) => {
@@ -110,6 +125,34 @@ export default function Train() {
             </>
           ) : null}
           <Button title="Start empty workout" variant={routines.length ? 'secondary' : 'primary'} onPress={start} />
+          {earlier ? (
+            <Card>
+              <AppText variant="secondary" color={colors.muted}>
+                Log a workout you already did
+              </AppText>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+                <Button title="‹" variant="secondary" compact onPress={() => setEarlier(addDays(earlier, -1))} accessibilityLabel="Previous day" />
+                <AppText variant="headline" style={{ flex: 1, textAlign: 'center' }} accessibilityLabel={`Date ${formatDayDate(earlier)}`}>
+                  {earlier === today ? 'Today' : formatDayDate(earlier)}
+                </AppText>
+                <Button
+                  title="›"
+                  variant="secondary"
+                  compact
+                  disabled={earlier >= today}
+                  onPress={() => setEarlier(addDays(earlier, 1))}
+                  accessibilityLabel="Next day"
+                  accessibilityHint="Future dates cannot be chosen"
+                />
+              </View>
+              <View style={{ flexDirection: 'row', gap: space.sm }}>
+                <Button title="Cancel" variant="ghost" onPress={() => setEarlier(null)} style={{ flex: 1 }} />
+                <Button title={`Log ${earlier === today ? 'today' : formatShortDate(earlier)}`} onPress={logEarlier} style={{ flex: 1 }} />
+              </View>
+            </Card>
+          ) : (
+            <Button title="Log an earlier workout" variant="ghost" onPress={() => setEarlier(addDays(today, -1))} />
+          )}
           <AppText variant="secondary" color={colors.muted}>
             {routines.length
               ? 'Or add exercises as you go. Each set is saved the moment you check it off, even with no signal.'
