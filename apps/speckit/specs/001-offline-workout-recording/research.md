@@ -96,6 +96,10 @@ Each item resolves an open point of the Technical Context or a constitution rule
   when running or `remaining_ms` when paused. The screen derives remaining time from the clock
   every second. Recording, undoing, finishing and discarding update it in the same transaction as
   the set change. No notifications or Live Activity in P1.
+- **"Another working set remains" (decided in T057):** in a planned workout, rest starts only
+  while a pending row is left anywhere in the workout. In an ad hoc workout the next set is not
+  known in advance, so rest starts after every recorded set; the lifter can skip it. Deleting or
+  undoing the set that started the countdown clears it.
 - **Rationale:** TR-03 requires correct time across restarts and a single countdown; storing a
   deadline survives the app being killed. Device state is not synced (`CONTRACTS.md`).
 - **Alternatives considered:** an in-memory timer (lost on kill); scheduling a local notification
