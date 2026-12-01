@@ -1,26 +1,45 @@
-# Fitness & Workout Log — SpecKit build (P1)
+# Fitness & Workout Log — SpecKit build (P1–P5)
 
 An offline-first iPhone workout logger, rebuilt from the deliverable 1–2 design with
 [GitHub SpecKit](https://github.com/github/spec-kit) for CS 3365 Project Assignment 3
-(team: Sebastian Lopez and Diego Bonilla).
+(team: Sebastian Lopez and Diego Bonilla). Each slice has its own spec, plan, tasks and
+implementation:
 
-P1 records workouts on the phone with no account and no connection:
-
-- ad hoc workouts;
-- routines with targets;
-- a rest countdown that survives closing the app;
-- saving a finished workout as a routine and logging an earlier date;
-- kg/lb display with a per-row unit switch;
-- text up to 200 %.
-
-Every change is written to a local outbox so that P2 can upload it once accounts exist.
+- **P1, recording with no account and no connection:**
+  - ad hoc workouts;
+  - routines with targets;
+  - a rest countdown that survives closing the app;
+  - saving a workout as a routine;
+  - earlier dates;
+  - kg/lb display;
+  - text up to 200 %.
+- **P2, accounts and cloud sync:**
+  - optional sign-in;
+  - exactly-once upload from the local outbox;
+  - a paged change feed;
+  - conflicts that keep both versions;
+  - Supabase migrations with RLS.
+- **P3, history and corrections:**
+  - History and Library tabs;
+  - editing or deleting finished workouts;
+  - custom exercises;
+  - "How to perform" with photos, steps and a male/female muscle figure.
+- **P4, progress:**
+  - per-exercise and weekly graphs;
+  - an estimated muscle map;
+  - a monthly report, all in Profile.
+- **P5, goals and alerts:**
+  - lift goals and optional bodyweight;
+  - CSV export through the share sheet;
+  - workout reminders and a rest-end alert;
+  - warm-up sets.
 
 The source of truth for behaviour is the spec, not this README:
 
 | Artifact | Path |
 | --- | --- |
 | Constitution | [.specify/memory/constitution.md](.specify/memory/constitution.md) |
-| Spec, plan, research, data model, contracts, tasks | [specs/001-offline-workout-recording/](specs/001-offline-workout-recording/) |
+| Spec, plan, research, data model, contracts, tasks | [specs/001](specs/001-offline-workout-recording/) · [002](specs/002-account-sync/) · [003](specs/003-history-library/) · [004](specs/004-progress/) · [005](specs/005-goals-export/) |
 | Report, prompts and evidence | [../../docs/part3/](../../docs/part3/) |
 
 ## Requirements
@@ -64,8 +83,8 @@ Sync is optional. Without configuration, the app works fully on the phone, and S
 Account says cloud sync isn't set up. There are three ways to give it a backend:
 
 1. **A Supabase project, created by the owner.**
-   - Apply `supabase/migrations/20261201000000_p2_sync.sql`, with `npx supabase db push` or the
-     SQL editor.
+   - Apply the three files in `supabase/migrations/` in order (P2 sync, P3 exercise type,
+     P5 goal and bodyweight types), with `npx supabase db push` or the SQL editor.
    - Copy `.env.example` to `.env` and fill in `EXPO_PUBLIC_SUPABASE_URL` and
      `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
    - Rebuild.
@@ -89,11 +108,14 @@ Account says cloud sync isn't set up. There are three ways to give it a backend:
 Cloud SQL is tested without any backend: `npm test` runs the migration in PGlite (Postgres in
 WASM) as two users.
 
-## Validating P1
+## Validating each slice
 
-Follow [quickstart.md](specs/001-offline-workout-recording/quickstart.md). It covers the
-automated checks plus scenarios 1–10. Results and screenshots are in
-[docs/part3/evidence/p1](../../docs/part3/evidence/p1/README.md).
+Each `specs/00N-*/quickstart.md` lists the automated checks and simulator scenarios. Results and
+screenshots are in [docs/part3/evidence/](../../docs/part3/evidence/), with one folder per slice.
+
+Notifications (P5) need the native module, so rebuild the development client after pulling
+(`npx expo run:ios`). The first time reminders or the rest alert are turned on, iOS asks for
+permission. Saying no leaves logging fully usable.
 
 Development builds have a **Developer** section at the bottom of Settings. Its "Add 30 sample
 workouts" button fills history for the SC-003 timing check. Both the section and the
@@ -104,12 +126,15 @@ log `[perf] set row shown as done N ms after the tap` to the Metro console.
 ## Project layout
 
 ```text
-src/app/      Expo Router screens (tabs: Train, Routines, Settings; workout, summary, picker, routine editor)
+src/app/      Expo Router screens (tabs: Train, History, Library, Routines, Profile; workout, summary, picker, editors)
 src/ui/       Shared components (set row, entry card, rest bar, kit)
-src/state/    Session, scoped change bus, rest clock, dev timing
+src/state/    Session, scoped change bus, rest clock, sync provider, notifications provider
 src/domain/   Pure logic: dates, units, formatting, validation, prefill, summary, rest
-src/data/     SQLite driver port, schema, repository, outbox, catalog import, dev seed
-tests/        Vitest suites (domain/ and repository/)
+src/data/     SQLite driver port, schema (v1–v6), repository, outbox, history, progress, export
+src/sync/     Sync engine, gateways (Supabase, development test server), remote apply
+src/notifications/  Reminder and rest-alert scheduler
+supabase/     Cloud migrations
+tests/        Vitest suites (domain, repository, sync, cloud in PGlite, notifications)
 scripts/      Catalog builder
 ```
 
