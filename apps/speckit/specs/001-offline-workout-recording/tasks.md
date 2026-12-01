@@ -187,16 +187,16 @@ Single Expo project per plan.md: `src/app` (routes), `src/domain`, `src/data`, `
 
 ### Tests for User Story 5 (write first, expect failures)
 
-- [ ] T066 [P] [US5] Write tests for weight formatting with and without the equivalent ("60 kg (132.3 lb)") and for Convert vs Keep on a row in tests/domain/format.test.ts (FR-030, FR-031)
-- [ ] T067 [P] [US5] Write a repository test that switching `data-model.md` settings.unit five times leaves every stored `data-model.md` set_row.actual_load_tenths and set_row.actual_unit unchanged in tests/repository/units.test.ts (SC-007)
+- [X] T066 [P] [US5] Write tests for weight formatting with and without the equivalent ("60 kg (132.3 lb)") and for Convert vs Keep on a row in tests/domain/format.test.ts (FR-030, FR-031)
+- [X] T067 [P] [US5] Write a repository test that switching `data-model.md` settings.unit five times leaves every stored `data-model.md` set_row.actual_load_tenths and set_row.actual_unit unchanged in tests/repository/units.test.ts (SC-007)
 
 ### Implementation for User Story 5
 
-- [ ] T068 [P] [US5] Implement weight formatting in src/domain/format.ts and use it in SetRow, EntryCard and the summary (FR-030)
-- [ ] T069 [US5] Replace the placeholder Settings tab with the settings screen (unit, show equivalent, text size 100–200 %, default rest) in src/app/(tabs)/settings/index.tsx (FR-026, FR-028, FR-030, FR-032)
-- [ ] T070 [US5] Add the per-row unit switch with a Convert / Keep prompt that writes `data-model.md` entry.unit in src/ui/SetRow.tsx and `setEntryUnit` in src/data/repository.ts (FR-031)
-- [ ] T071 [US5] Make set rows wrap to two lines above 150 % text and check every P1 screen for clipped content in src/ui/SetRow.tsx and src/ui/kit.tsx (FR-032)
-- [ ] T072 [US5] Run quickstart scenarios 8–9 on the simulator; save screenshots in docs/part3/evidence/p1/ (SC-006, SC-007)
+- [X] T068 [P] [US5] Implement weight formatting in src/domain/format.ts and use it in SetRow, EntryCard and the summary (FR-030)
+- [X] T069 [US5] Replace the placeholder Settings tab with the settings screen (unit, show equivalent, text size 100–200 %, default rest) in src/app/(tabs)/settings/index.tsx (FR-026, FR-028, FR-030, FR-032)
+- [X] T070 [US5] Add the per-row unit switch with a Convert / Keep prompt that writes `data-model.md` entry.unit in src/ui/SetRow.tsx and `setEntryUnit` in src/data/repository.ts (FR-031)
+- [X] T071 [US5] Make set rows wrap to two lines above 150 % text and check every P1 screen for clipped content in src/ui/SetRow.tsx and src/ui/kit.tsx (FR-032)
+- [X] T072 [US5] Run quickstart scenarios 8–9 on the simulator; save screenshots in docs/part3/evidence/p1/ (SC-006, SC-007)
 
 ---
 

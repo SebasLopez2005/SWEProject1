@@ -127,6 +127,7 @@ for setup tasks, which leads to amendment v1.1.1.
 | P1 | 4, User Story 2 (T044–T053) | [11](prompts/11-implement-p1-us2.md), [evidence](evidence/p1/README.md) | 53/78 tasks done; 71 tests pass; routines with targets, planned workout, skip, confirmed finish verified on the simulator |
 | P1 | 5, User Story 3 (T054–T060) | [12](prompts/12-implement-p1-us3.md), [evidence](evidence/p1/README.md) | 60/78 tasks done; 85 tests pass; rest countdown survives a force-quit, pause/+30 s/resume/skip, one countdown verified on the simulator |
 | P1 | 6, User Story 4 (T061–T065) | [13](prompts/13-implement-p1-us4.md), [evidence](evidence/p1/README.md) | 65/78 tasks done; 92 tests pass; save as routine, Finish now, earlier-date logging verified on the simulator |
+| P1 | 7, User Story 5 (T066–T072) | [14](prompts/14-implement-p1-us5.md), [evidence](evidence/p1/README.md) | 72/78 tasks done; 101 tests pass; units, Convert/Keep, settings and 200 % text verified on the simulator |
 
 Implementation exposed four problems the artifacts had not predicted (an npm peer conflict, a logging-type rule that misclassified Olympic lifts, tab routes that cannot host native large titles, and a missing index route). Each fix was written back into research.md, tasks.md or plan.md in the same PR, as the constitution's workflow section requires.
 

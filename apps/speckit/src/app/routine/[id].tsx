@@ -155,9 +155,15 @@ export default function RoutineEditor() {
         const seconds = d.exercise.loggingType === 'seconds';
         return (
           <Card key={d.key} style={error?.index === index ? { borderWidth: 1, borderColor: colors.danger } : undefined}>
+            {/* FR-032: above 150 % text the reorder and remove controls move under the name. */}
+            {scale > 1.5 ? (
+              <AppText variant="headline">
+                {index + 1}. {d.exercise.name}
+              </AppText>
+            ) : null}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
               <AppText variant="headline" style={{ flex: 1 }}>
-                {index + 1}. {d.exercise.name}
+                {scale > 1.5 ? '' : `${index + 1}. ${d.exercise.name}`}
               </AppText>
               <Pressable onPress={() => move(index, -1)} disabled={index === 0} accessibilityRole="button" accessibilityLabel={`Move ${d.exercise.name} up`} hitSlop={8} style={{ padding: 6, opacity: index === 0 ? 0.3 : 1 }}>
                 <AppText color={colors.accent}>↑</AppText>

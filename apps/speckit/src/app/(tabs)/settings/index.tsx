@@ -1,11 +1,130 @@
-// T025 placeholder — replaced by its story task (analyze finding H1) so every story builds alone.
-import { AppText, Screen } from '../../../ui/kit';
-import { colors } from '../../../ui/theme';
+// T069 — settings (FR-026, FR-028, FR-030, FR-032): preferred unit, show the equivalent, text
+// size and default rest. Changing the unit converts what is displayed; stored sets never change.
+import { useState } from 'react';
+import { Switch, View } from 'react-native';
+import { formatLoad } from '../../../domain/format';
+import type { Settings, TextScale, Unit } from '../../../domain/types';
+import { useSession } from '../../../state/session';
+import { AppText, Banner, Button, Card, Screen, SectionHeader, Segmented } from '../../../ui/kit';
+import { colors, space } from '../../../ui/theme';
 
-export default function SettingsPlaceholder() {
+const SCALES: readonly TextScale[] = [100, 125, 150, 175, 200];
+const REST_MIN = 15;
+const REST_MAX = 600;
+
+function formatRest(s: number) {
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return m ? `${m}:${String(r).padStart(2, '0')} min` : `${r} s`;
+}
+
+export default function SettingsScreen() {
+  const { repo, settings } = useSession();
+  const [error, setError] = useState<string | null>(null);
+  const unit: Unit = settings.unit ?? 'kg';
+  const scaleIndex = SCALES.indexOf(settings.textScale);
+
+  const save = async (patch: Partial<Settings>) => {
+    try {
+      setError(null);
+      await repo.updateSettings(patch);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Not saved. Try again.');
+    }
+  };
+  const stepRest = (delta: number) => save({ defaultRestSeconds: Math.min(REST_MAX, Math.max(REST_MIN, settings.defaultRestSeconds + delta)) });
+
   return (
     <Screen>
-      <AppText color={colors.muted}>Coming in a later task.</AppText>
+      {error ? <Banner tone="danger">{error}</Banner> : null}
+
+      <SectionHeader title="Weight" />
+      <Card>
+        <AppText>Preferred unit</AppText>
+        <Segmented
+          accessibilityLabel="Preferred unit"
+          options={[
+            { value: 'kg', label: 'Kilograms' },
+            { value: 'lb', label: 'Pounds' },
+          ]}
+          value={unit}
+          onChange={(u) => save({ unit: u })}
+        />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 44 }}>
+          <AppText style={{ flex: 1 }}>Show the other unit too</AppText>
+          <Switch
+            value={settings.showEquivalent}
+            onValueChange={(v) => save({ showEquivalent: v })}
+            trackColor={{ true: colors.accent, false: colors.surfacePressed }}
+            accessibilityLabel="Show the equivalent in the other unit"
+          />
+        </View>
+        <AppText variant="secondary" color={colors.muted} accessibilityLabel={`Example: ${formatLoad(600, 'kg', unit, settings.showEquivalent)}`}>
+          A 60 kg set shows as {formatLoad(600, 'kg', unit, settings.showEquivalent)}. Sets keep the unit you entered them in.
+        </AppText>
+      </Card>
+
+      <SectionHeader title="Rest timer" />
+      <Card>
+        <AppText>Default rest</AppText>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+          <Button
+            title="−15 s"
+            variant="secondary"
+            compact
+            disabled={settings.defaultRestSeconds <= REST_MIN}
+            onPress={() => stepRest(-15)}
+            accessibilityLabel="Shorten default rest by 15 seconds"
+          />
+          <AppText variant="headline" tabular style={{ flex: 1, textAlign: 'center' }} accessibilityLabel={`Default rest ${settings.defaultRestSeconds} seconds`}>
+            {formatRest(settings.defaultRestSeconds)}
+          </AppText>
+          <Button
+            title="+15 s"
+            variant="secondary"
+            compact
+            disabled={settings.defaultRestSeconds >= REST_MAX}
+            onPress={() => stepRest(15)}
+            accessibilityLabel="Lengthen default rest by 15 seconds"
+          />
+        </View>
+        <AppText variant="secondary" color={colors.muted}>
+          Starts after each working set. Routines can set their own rest per exercise.
+        </AppText>
+      </Card>
+
+      <SectionHeader title="Text size" />
+      <Card>
+        {/* A stepper, not a 5-way picker: the picker's labels wrapped at 200 % (found during T072). */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+          <Button
+            title="A−"
+            variant="secondary"
+            compact
+            disabled={scaleIndex <= 0}
+            onPress={() => save({ textScale: SCALES[scaleIndex - 1] })}
+            accessibilityLabel="Smaller text"
+          />
+          <AppText variant="headline" tabular style={{ flex: 1, textAlign: 'center' }} accessibilityLabel={`Text size ${settings.textScale} percent`}>
+            {settings.textScale}%
+          </AppText>
+          <Button
+            title="A+"
+            variant="secondary"
+            compact
+            disabled={scaleIndex >= SCALES.length - 1}
+            onPress={() => save({ textScale: SCALES[scaleIndex + 1] })}
+            accessibilityLabel="Larger text"
+          />
+        </View>
+        <AppText variant="secondary" color={colors.muted}>
+          Set rows wrap onto two lines above 150{"\u00a0"}%.
+        </AppText>
+      </Card>
+
+      <AppText variant="caption" color={colors.faint}>
+        Saved on this phone. No account is needed in this version.
+      </AppText>
     </Screen>
   );
 }
