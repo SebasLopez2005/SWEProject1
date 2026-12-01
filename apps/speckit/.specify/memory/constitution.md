@@ -12,7 +12,9 @@ The product was designed in Parts 1 and 2. Specs, plans and tasks MUST trace to 
   TR-07A in `ROUND_02_UI.md` and `ROUND_02_CLAUDE.md`.
 - Architecture, data, sync and validation rules come from `SCOPE.md`, `CONTRACTS.md` and the
   indexed Mermaid diagrams in `docs/part2/design/diagrams`.
-- Every spec requirement, plan decision and task MUST cite the requirement IDs it serves.
+- Every spec requirement and plan decision MUST cite the requirement IDs it serves. Every task
+  MUST cite the requirement or success criterion it implements; setup and tooling tasks that
+  serve no single requirement cite the plan or research decision that requires them instead.
 - When sources disagree, the newer one wins, in this order: `ROUND_02_CLAUDE.md`
   (2026-11-11), `ROUND_02_UI.md`, `TRAINING_REQUIREMENTS_DRAFT.md` (2026-11-08), then
   `SCOPE.md` and `CONTRACTS.md` (2026-11-04). For example, TR-01 routines with set targets,
@@ -161,4 +163,4 @@ before anything that reads it).
   or materially expanded guidance, PATCH for wording and clarifications.
 - Every PR review checks the changed artifacts against these principles.
 
-**Version**: 1.1.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-11-30
+**Version**: 1.1.1 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-11-30
