@@ -7,11 +7,14 @@ import { addDays, formatDayDate, formatShortDate, todayLocal } from '../../../do
 import { RepositoryError } from '../../../data/repository';
 import { useScoped, useSession } from '../../../state/session';
 import { describeItem } from '../../../ui/describe';
-import { AppText, Banner, Button, Card, confirm, Group, ListRow, Screen, SectionHeader } from '../../../ui/kit';
+import { AppText, Banner, Button, Card, confirm, Group, ListRow, Screen, SectionHeader, useTextScale } from '../../../ui/kit';
 import { colors, space } from '../../../ui/theme';
 
 export default function Train() {
   const { repo } = useSession();
+  // FR-032: paired buttons stack above 150 % text so their labels never wrap mid-button.
+  const pairDirection = useTextScale() > 1.5 ? 'column' : 'row';
+  const pairItem = pairDirection === 'row' ? { flex: 1 } : undefined;
   const { data } = useScoped(['activeWorkout', 'routines'], async () => ({
     active: await repo.getActiveWorkout(),
     routines: await repo.listRoutines(),
@@ -99,9 +102,9 @@ export default function Train() {
           </AppText>
           <View style={{ gap: space.sm, marginTop: space.xs }}>
             <Button title="Resume" onPress={() => router.push('/workout')} accessibilityLabel="Resume unfinished workout" />
-            <View style={{ flexDirection: 'row', gap: space.sm }}>
-              <Button title="Finish now" variant="secondary" onPress={finishNow} style={{ flex: 1 }} accessibilityLabel="Finish the unfinished workout now" />
-              <Button title="Discard" variant="danger" onPress={discard} style={{ flex: 1 }} accessibilityLabel="Discard the unfinished workout" />
+            <View style={{ flexDirection: pairDirection, gap: space.sm }}>
+              <Button title="Finish now" variant="secondary" onPress={finishNow} style={pairItem} accessibilityLabel="Finish the unfinished workout now" />
+              <Button title="Discard" variant="danger" onPress={discard} style={pairItem} accessibilityLabel="Discard the unfinished workout" />
             </View>
           </View>
         </Card>
@@ -145,9 +148,9 @@ export default function Train() {
                   accessibilityHint="Future dates cannot be chosen"
                 />
               </View>
-              <View style={{ flexDirection: 'row', gap: space.sm }}>
-                <Button title="Cancel" variant="ghost" onPress={() => setEarlier(null)} style={{ flex: 1 }} />
-                <Button title={`Log ${earlier === today ? 'today' : formatShortDate(earlier)}`} onPress={logEarlier} style={{ flex: 1 }} />
+              <View style={{ flexDirection: pairDirection, gap: space.sm }}>
+                <Button title="Cancel" variant="ghost" onPress={() => setEarlier(null)} style={pairItem} />
+                <Button title={`Log ${earlier === today ? 'today' : formatShortDate(earlier)}`} onPress={logEarlier} style={pairItem} />
               </View>
             </Card>
           ) : (

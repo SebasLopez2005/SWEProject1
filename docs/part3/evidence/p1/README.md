@@ -93,3 +93,22 @@ alert are TR-13 (P5).
 ## User Story 4 checkpoint
 
 Simulator: Finish now with skip confirmation, summary "2 of 4 planned", save workout as routine with results as targets, earlier-date stepper (Nov 28) and summary showing "Duration: Not recorded" (`us4-07-earlier-date-summary.png`). Earlier US4 screenshots were verified live but not saved.
+
+## User Story 5 checkpoint (quickstart scenarios 8–9)
+
+| Screenshot | Shows |
+| --- | --- |
+| `us5-01-kg-with-equivalent.png` | Set recorded as 60 kg shows "60 kg × 12 (132.3 lb)"; "Last time" also shows the equivalent. |
+| `us5-02-convert-or-keep.png` | Tapping the row's unit asks "Convert to 132.3 lb" or "Keep 60 lb" (FR-031). |
+| `us5-03-converted-row.png` | Convert chosen: the row reads 132.3 lb. |
+| `us5-04-settings-lb.png` | Settings: preferred unit Pounds, equivalent on, default rest, text size. |
+| `us5-05-settings-200.png`, `us5-06-text-size-stepper-200.png` | Settings at 200 % text, with the stepper that replaced the wrapping picker. |
+| `us5-07-train-200.png` | Train at 200 %: Finish now and Discard stack instead of wrapping. |
+| `us5-08-workout-lb-200.png` | Active workout at 200 % in lb: "132.3 lb × 12 (60 kg)", rest controls under the time, set row wraps to two lines. |
+| `us5-09-recorded-in-lb-200.png` | Second set recorded in lb. |
+| `us5-10-summary-lb-200.png` | Summary volume 3174.9 lb (60 kg × 12 converted plus 132.3 lb × 12, summed unrounded). |
+| `us5-11-routine-editor-200.png`, `us5-12-routines-200.png` | Routine editor and list at 200 %: controls under the name, nothing truncated. |
+
+Stored values read from the simulator database after switching kg → lb → kg: set 1 `600 | kg`,
+set 2 `1323 | lb` (SC-007). The five-switch check is automated in `tests/repository/units.test.ts`.
+Not verified: VoiceOver pass and Dynamic Type from iOS settings (the app uses its own text-size setting).

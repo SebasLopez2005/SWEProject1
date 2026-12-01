@@ -4,6 +4,7 @@
 import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
 import { ActionSheetIOS, Alert, Platform, Pressable, View } from 'react-native';
+import { otherUnit, switchRowLoad } from '../domain/format';
 import { formatTenths, parseLoad } from '../domain/units';
 import type { Actuals, LoggingType, Unit } from '../domain/types';
 import type { SetView } from '../data/repository';
@@ -39,7 +40,9 @@ export function SetRow({
   unit,
   set,
   initial,
+  weight,
   equivalent,
+  onUnitChange,
   onRecord,
   onDelete,
   target,
@@ -54,8 +57,12 @@ export function SetRow({
   set: SetView | null;
   /** Prefill for the draft row. */
   initial?: RowValues;
-  /** "(132.3 lb)" text for a recorded weighted set. */
+  /** "132.3 lb": a recorded load in the preferred unit (FR-028). */
+  weight?: string | null;
+  /** "(60 kg)" text for a recorded weighted set when the equivalent is on (FR-030). */
   equivalent?: string | null;
+  /** FR-031: switches the entry's unit; the row asks Convert or Keep first. */
+  onUnitChange?: (unit: Unit) => Promise<void>;
   onRecord: (actuals: Actuals) => Promise<string | null>;
   onDelete?: () => void;
   /** "Target 60 kg × 12 · RIR 1–3" for planned rows (TR-02). */
@@ -72,8 +79,10 @@ export function SetRow({
 
   // The suggestion for a draft row arrives after it mounts; adopt it when it changes
   // (React's "adjusting state when a prop changes" pattern, no effect needed).
+  // After a unit switch the lifter's Convert/Keep choice wins over a refreshed suggestion.
+  const [pinned, setPinned] = useState(false);
   const [seenInitial, setSeenInitial] = useState(initial);
-  if (set === null && initial && initial !== seenInitial) {
+  if ((set === null || set.state === 'pending') && !pinned && initial && initial !== seenInitial) {
     setSeenInitial(initial);
     setValues(initial);
   }
@@ -112,6 +121,28 @@ export function SetRow({
         { text: 'Cancel', style: 'cancel' as const },
       ]);
     }
+  };
+
+  // FR-031: a typed number is never relabelled silently.
+  const switchUnit = () => {
+    if (!onUnitChange) return;
+    const to = otherUnit(unit);
+    const apply = async (mode: 'convert' | 'keep') => {
+      const load = switchRowLoad(values.load, unit, to, mode);
+      setPinned(true);
+      setValues((v) => ({ ...v, load }));
+      await onUnitChange(to);
+    };
+    if (values.load.trim() === '' || parseLoad(values.load) == null) {
+      void apply('keep');
+      return;
+    }
+    const converted = switchRowLoad(values.load, unit, to, 'convert');
+    Alert.alert(`Switch to ${to}?`, `You typed ${values.load} ${unit}.`, [
+      { text: `Convert to ${converted} ${to}`, onPress: () => void apply('convert') },
+      { text: `Keep ${values.load} ${to}`, onPress: () => void apply('keep') },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
   };
 
   const openMenu = () =>
@@ -171,7 +202,7 @@ export function SetRow({
   if (done && set) {
     const summary =
       loggingType === 'weight_reps'
-        ? `${formatTenths(set.actualLoadTenths ?? 0)} ${set.actualUnit} × ${set.actualReps}`
+        ? `${weight ?? `${formatTenths(set.actualLoadTenths ?? 0)} ${set.actualUnit}`} × ${set.actualReps}`
         : loggingType === 'reps'
           ? `${set.actualReps} reps`
           : `${set.actualSeconds} s`;
@@ -243,9 +274,23 @@ export function SetRow({
         {loggingType === 'weight_reps' ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             {field('load', `weight in ${unit}`, '0', 64, true)}
-            <AppText variant="secondary" color={colors.muted}>
-              {unit}
-            </AppText>
+            {onUnitChange ? (
+              <Pressable
+                onPress={switchUnit}
+                accessibilityRole="button"
+                accessibilityLabel={`Unit ${unit}. Switch to ${otherUnit(unit)}`}
+                hitSlop={10}
+                style={{ minHeight: MIN_TARGET, minWidth: 32, justifyContent: 'center', paddingHorizontal: 4, borderRadius: radius.sm }}
+              >
+                <AppText variant="secondary" color={colors.accent} weight="600">
+                  {unit} ⇅
+                </AppText>
+              </Pressable>
+            ) : (
+              <AppText variant="secondary" color={colors.muted}>
+                {unit}
+              </AppText>
+            )}
           </View>
         ) : null}
         {loggingType !== 'seconds' ? (

@@ -180,6 +180,13 @@ export function ListRow({
   accessibilityLabel?: string;
   destructive?: boolean;
 }) {
+  // FR-032: above 150 % text the value moves under the title and the subtitle is not cut short.
+  const wide = useTextScale() > 1.5;
+  const valueText = value ? (
+    <AppText variant="secondary" color={colors.muted} tabular>
+      {value}
+    </AppText>
+  ) : null;
   return (
     <Pressable
       onPress={onPress}
@@ -199,16 +206,13 @@ export function ListRow({
       <View style={{ flex: 1, gap: 2 }}>
         <AppText color={destructive ? colors.danger : colors.text}>{title}</AppText>
         {subtitle ? (
-          <AppText variant="secondary" color={colors.muted} numberOfLines={2}>
+          <AppText variant="secondary" color={colors.muted} numberOfLines={wide ? undefined : 2}>
             {subtitle}
           </AppText>
         ) : null}
+        {wide ? valueText : null}
       </View>
-      {value ? (
-        <AppText variant="secondary" color={colors.muted} tabular>
-          {value}
-        </AppText>
-      ) : null}
+      {wide ? null : valueText}
       {onPress ? (
         <AppText color={colors.faint} variant="headline">
           ›
@@ -245,11 +249,13 @@ export function Segmented<T extends string | number>({
   onChange: (v: T) => void;
   accessibilityLabel: string;
 }) {
+  const stacked = useTextScale() > 1.5;
   return (
     <View
       accessibilityRole="radiogroup"
       accessibilityLabel={accessibilityLabel}
-      style={{ flexDirection: 'row', backgroundColor: colors.surfaceRaised, borderRadius: radius.md, padding: 3, gap: 3 }}
+      // FR-032: options stack above 150 % text so their labels never wrap mid-word.
+      style={{ flexDirection: stacked ? 'column' : 'row', backgroundColor: colors.surfaceRaised, borderRadius: radius.md, padding: 3, gap: 3 }}
     >
       {options.map((o) => {
         const selected = o.value === value;
@@ -261,8 +267,8 @@ export function Segmented<T extends string | number>({
             accessibilityLabel={o.label}
             accessibilityState={{ selected }}
             style={{
-              flex: 1,
-              minHeight: 38,
+              flex: stacked ? undefined : 1,
+              minHeight: stacked ? MIN_TARGET : 38,
               borderRadius: radius.sm,
               alignItems: 'center',
               justifyContent: 'center',

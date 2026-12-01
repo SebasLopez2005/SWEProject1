@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { formatShortDate } from '../domain/dates';
 import { prefillPlanned } from '../domain/prefill';
+import { formatLoad, otherUnit } from '../domain/format';
 import { formatTenths, formatWeight } from '../domain/units';
 import type { Actuals, Unit } from '../domain/types';
 import { RepositoryError, type EntryView, type PreviousPerformance } from '../data/repository';
@@ -18,8 +19,16 @@ export function errorText(e: unknown): string {
   return `storage|Not saved. Your values are still here; try again.`;
 }
 
-function describeSet(s: { actualLoadTenths: number | null; actualUnit: Unit | null; actualReps: number | null; actualSeconds: number | null }, type: EntryView['exercise']['loggingType']) {
-  if (type === 'weight_reps') return `${formatTenths(s.actualLoadTenths ?? 0)} ${s.actualUnit} × ${s.actualReps}`;
+function describeSet(
+  s: { actualLoadTenths: number | null; actualUnit: Unit | null; actualReps: number | null; actualSeconds: number | null },
+  type: EntryView['exercise']['loggingType'],
+  display: Unit,
+  showEquivalent: boolean,
+) {
+  if (type === 'weight_reps') {
+    const w = s.actualUnit ? formatLoad(s.actualLoadTenths ?? 0, s.actualUnit, display, showEquivalent) : formatTenths(s.actualLoadTenths ?? 0);
+    return `${w} × ${s.actualReps}`;
+  }
   if (type === 'reps') return `${s.actualReps} reps`;
   return `${s.actualSeconds} s`;
 }
@@ -40,12 +49,22 @@ export function EntryCard({ workoutId, entry, onChanged }: { workoutId: string; 
     repo.suggestSet(entry.id).then((p) => setSuggestion(valuesFrom(p)));
   }, [repo, entry.id, doneCount, entry.sets]);
 
-  const other: Unit = entry.unit === 'kg' ? 'lb' : 'kg';
+  const other: Unit = otherUnit(entry.unit);
+  const display: Unit = settings.unit ?? entry.unit;
   const lastTime = useMemo(() => {
     if (previous === undefined) return null;
     if (previous === null) return 'No previous record';
-    return `Last time · ${formatShortDate(previous.date)}: ${previous.sets.map((s) => describeSet(s, type)).join(', ')}`;
-  }, [previous, type]);
+    return `Last time · ${formatShortDate(previous.date)}: ${previous.sets.map((s) => describeSet(s, type, display, settings.showEquivalent)).join(', ')}`;
+  }, [previous, type, display, settings.showEquivalent]);
+
+  const changeUnit = async (unit: Unit) => {
+    try {
+      await repo.setEntryUnit(entry.id, unit);
+    } catch (e) {
+      Alert.alert('Not saved', e instanceof Error ? e.message : 'Try again.');
+    }
+    onChanged();
+  };
 
   // Planned rows start from their target (clarification 1); an undone row keeps its last values.
   const plannedInitial = useMemo(() => {
@@ -133,11 +152,13 @@ export function EntryCard({ workoutId, entry, onChanged }: { workoutId: string; 
           loggingType={type}
           unit={entry.unit}
           set={s}
+          weight={type === 'weight_reps' && s.actualLoadTenths != null && s.actualUnit ? formatWeight(s.actualLoadTenths, s.actualUnit, display) : null}
           equivalent={
             type === 'weight_reps' && settings.showEquivalent && s.actualLoadTenths != null && s.actualUnit
-              ? `(${formatWeight(s.actualLoadTenths, s.actualUnit, s.actualUnit === 'kg' ? 'lb' : 'kg')})`
+              ? `(${formatWeight(s.actualLoadTenths, s.actualUnit, otherUnit(display))})`
               : null
           }
+          onUnitChange={type === 'weight_reps' && s.state === 'pending' ? changeUnit : undefined}
           initial={plannedInitial.get(s.id)}
           target={describeTarget(s, type)}
           onRecord={(a) => record(s.id, a, s.state === 'pending')}
@@ -156,6 +177,7 @@ export function EntryCard({ workoutId, entry, onChanged }: { workoutId: string; 
           unit={entry.unit}
           set={null}
           initial={suggestion}
+          onUnitChange={type === 'weight_reps' ? changeUnit : undefined}
           onRecord={(a) => record(null, a)}
         />
       ) : null}

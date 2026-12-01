@@ -82,7 +82,7 @@ export default function ActiveWorkout() {
           headerRight: () => <Button title="Finish" compact onPress={() => finish(false)} accessibilityLabel="Finish workout" />,
         }}
       />
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space.sm, justifyContent: 'space-between', alignItems: 'center' }}>
         <AppText variant="secondary" color={colors.muted}>
           {formatShortDate(workout.workoutDate)} · {doneSets} {doneSets === 1 ? 'set' : 'sets'}
         </AppText>

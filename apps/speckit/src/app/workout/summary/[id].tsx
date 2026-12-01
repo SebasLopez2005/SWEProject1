@@ -113,7 +113,7 @@ export default function Summary() {
             <TextInput
               value={name}
               onChangeText={setName}
-              placeholder="Routine name, e.g. Home Day"
+              placeholder="Routine name"
               placeholderTextColor={colors.faint}
               keyboardAppearance="dark"
               maxLength={60}

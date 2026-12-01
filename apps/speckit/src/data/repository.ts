@@ -387,6 +387,17 @@ export class Repository {
     });
   }
 
+  /** FR-031: unit for this entry's later rows; recorded sets keep their own unit. */
+  async setEntryUnit(entryId: string, unit: Unit): Promise<WorkoutView> {
+    if (unit !== 'kg' && unit !== 'lb') throw new RepositoryError('VALIDATION', 'Choose kg or lb.', 'unit');
+    const ctx = await this.entryContext(this.db, entryId);
+    if (ctx.unit === unit) return this.requireWorkout(this.db, ctx.workout_id);
+    return this.mutate(['activeWorkout'], async (tx) => {
+      await tx.run('UPDATE entry SET unit = ? WHERE id = ?', [unit, entryId]);
+      return this.queueWorkout(tx, ctx.workout_id);
+    });
+  }
+
   async canUndo(): Promise<boolean> {
     const r = await this.db.get<{ undo_snapshot: string | null }>('SELECT undo_snapshot FROM device_state WHERE id = 1');
     return !!r?.undo_snapshot;
