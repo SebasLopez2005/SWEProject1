@@ -87,7 +87,7 @@ the plan filled in.
 
 | Slice | Tasks | Prompt | Size |
 | --- | --- | --- | --- |
-| P1 | [`tasks.md`](../../apps/speckit/specs/001-offline-workout-recording/tasks.md) | [06](prompts/06-tasks-p1.md) | 77 tasks, 8 phases, 16 test-writing tasks, 40 parallel |
+| P1 | [`tasks.md`](../../apps/speckit/specs/001-offline-workout-recording/tasks.md) | [06](prompts/06-tasks-p1.md), [07](prompts/07-analyze-p1.md) | 78 tasks after analyze (77 generated), 8 phases, 16 test-writing tasks, 40 parallel |
 
 **Sample from P1** (one per phase type):
 
@@ -110,6 +110,15 @@ Polish       T073 [P]       Development-only generator of 30 finished workouts, 
 constitution v1.1.0 requested them, so every story starts with failing tests. A coverage check
 found 8 requirements that were only implied and 7 constrained fields without a task citing them;
 both were fixed, along with one wrong citation.
+
+**Analyze round.** `/speckit-analyze` ([07](prompts/07-analyze-p1.md)) is read-only and found
+1 critical, 1 high, 3 medium and 4 low issues. We approved fixes for the first five: 26 tasks
+gained explicit requirement or decision citations; the tab layout now creates placeholder
+screens so the US1 MVP builds alone; the undo rule was made consistent between spec and data
+model; a first-time-user timing task (T078) was added for SC-004; and SC-001/SC-006 are cited.
+After the fixes every requirement and success criterion maps to a task, and all 78 tasks cite a
+source. The critical finding also showed that the constitution's wording was impossible to meet
+for setup tasks, which leads to amendment v1.1.1.
 
 ## 6. Research, data model and other artifacts
 

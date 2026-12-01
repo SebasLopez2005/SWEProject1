@@ -103,7 +103,7 @@ in the screen until the row is recorded.
 | rest_set_id | text | The set that started the countdown, or null. |
 | rest_deadline_at | integer | Epoch ms while running. |
 | rest_remaining_ms | integer | While paused. |
-| undo_snapshot | text (JSON) | Last deleted set or entry, cleared by the next change (FR-008). |
+| undo_snapshot | text (JSON) | Last deleted set or entry, cleared by the next change to the workout or by leaving the workout screen (FR-008). |
 
 ### outbox (pending changes)
 
@@ -151,7 +151,7 @@ pending --record (valid actuals)--> done
 done --undo--> pending (actuals kept as editable draft)
 pending --skip--> skipped
 skipped --unskip--> pending
-any --delete (confirmed)--> removed (undo restores it within the undo window)
+any --delete (confirmed)--> removed (undo restores it until the next change or leaving the screen)
 ```
 
 ### Rest countdown
