@@ -22,15 +22,32 @@ export async function openExpoDriver(name = 'fitness-log.db'): Promise<SqlDriver
   const db = await SQLite.openDatabaseAsync(name);
   await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
   const close = () => db.closeAsync();
+  // Each transaction runs on its own connection (as withExclusiveTransactionAsync does), but
+  // PRAGMA foreign_keys is per connection and ignored inside a transaction, so it is set here
+  // before BEGIN. Without it, ON DELETE CASCADE never ran inside transactions (found in P2, T127).
   const transaction: SqlDriver['transaction'] = async (fn) => {
-    let result: Awaited<ReturnType<typeof fn>> | undefined;
-    await db.withExclusiveTransactionAsync(async (txn) => {
-      const nested: SqlDriver['transaction'] = () => {
-        throw new Error('Nested transactions are not supported');
-      };
-      result = await fn(wrap(txn, nested, close));
-    });
-    return result as Awaited<ReturnType<typeof fn>>;
+    const conn = await SQLite.openDatabaseAsync(name, { useNewConnection: true });
+    const nested: SqlDriver['transaction'] = () => {
+      throw new Error('Nested transactions are not supported');
+    };
+    try {
+      await conn.execAsync('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+      await conn.execAsync('BEGIN IMMEDIATE');
+      try {
+        const result = await fn(wrap(conn, nested, close));
+        await conn.execAsync('COMMIT');
+        return result;
+      } catch (e) {
+        try {
+          await conn.execAsync('ROLLBACK');
+        } catch {
+          // Already rolled back by SQLite; keep the original error.
+        }
+        throw e;
+      }
+    } finally {
+      await conn.closeAsync();
+    }
   };
   return wrap(db, transaction, close);
 }

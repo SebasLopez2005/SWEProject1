@@ -2,7 +2,7 @@
 // Shared by the app and the tests, so both run the same SQL (research R3).
 import type { SqlDriver } from './driver';
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 1; // outbox payload schema; bump only when payload shapes change
 
 const V1 = `
 CREATE TABLE profile (
@@ -146,7 +146,54 @@ INSERT INTO settings (owner_id) VALUES ('device');
 INSERT INTO device_state (id) VALUES (1);
 `;
 
-const MIGRATIONS: readonly string[] = [V1];
+// T106 — P2 sync bookkeeping (specs/002-account-sync/data-model.md, research R18).
+const V2 = `
+CREATE TABLE sync_record (
+  owner_id TEXT NOT NULL,
+  aggregate_type TEXT NOT NULL,
+  aggregate_id TEXT NOT NULL,
+  server_revision INTEGER NOT NULL DEFAULT 0 CHECK (server_revision >= 0),
+  -- The operation sent but not yet acknowledged; resent unchanged first so a lost reply
+  -- never turns into a conflict with this phone's own write (SC-202).
+  inflight_operation_id TEXT,
+  inflight_base INTEGER,
+  PRIMARY KEY (owner_id, aggregate_type, aggregate_id)
+);
+
+CREATE TABLE sync_conflict (
+  owner_id TEXT NOT NULL,
+  aggregate_type TEXT NOT NULL,
+  aggregate_id TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('revision', 'active', 'rejected')),
+  reason TEXT NOT NULL,
+  remote_payload TEXT,
+  remote_revision INTEGER,
+  remote_deleted INTEGER NOT NULL DEFAULT 0 CHECK (remote_deleted IN (0, 1)),
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (owner_id, aggregate_type, aggregate_id)
+);
+
+CREATE TABLE sync_state (
+  owner_id TEXT PRIMARY KEY,
+  cursor INTEGER NOT NULL DEFAULT 0,
+  last_synced_at INTEGER,
+  status TEXT NOT NULL DEFAULT 'idle' CHECK (status IN ('idle', 'syncing', 'offline', 'needs_sign_in', 'error')),
+  last_error TEXT
+);
+
+ALTER TABLE profile ADD COLUMN account_email TEXT;
+CREATE INDEX outbox_aggregate ON outbox (owner_id, aggregate_type, aggregate_id, local_seq);
+`;
+
+// v3 — removes rows orphaned while foreign keys were off inside transactions on the device
+// (expoDriver fix above). Node tests always had foreign keys on, which is why tests missed it.
+const V3 = `
+DELETE FROM set_row WHERE entry_id NOT IN (SELECT id FROM entry);
+DELETE FROM entry WHERE workout_id NOT IN (SELECT id FROM workout);
+DELETE FROM routine_item WHERE routine_id NOT IN (SELECT id FROM routine);
+`;
+
+const MIGRATIONS: readonly string[] = [V1, V2, V3];
 
 export async function migrate(driver: SqlDriver): Promise<void> {
   const row = await driver.get<{ user_version: number }>('PRAGMA user_version');

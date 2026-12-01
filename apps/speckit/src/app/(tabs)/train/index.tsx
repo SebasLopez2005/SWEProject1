@@ -7,6 +7,7 @@ import { addDays, formatDayDate, formatShortDate, todayLocal } from '../../../do
 import { RepositoryError } from '../../../data/repository';
 import { useScoped, useSession } from '../../../state/session';
 import { describeItem } from '../../../ui/describe';
+import { SyncBadge } from '../../../ui/SyncBadge';
 import { AppText, Banner, Button, Card, confirm, Group, ListRow, Screen, SectionHeader, useTextScale } from '../../../ui/kit';
 import { colors, space } from '../../../ui/theme';
 
@@ -96,6 +97,7 @@ export default function Train() {
             UNFINISHED WORKOUT
           </AppText>
           <AppText variant="headline">{active.routineName ?? 'Workout'}</AppText>
+          <SyncBadge type="workout" id={active.id} />
           <AppText variant="secondary" color={colors.muted}>
             {isToday ? 'Started today' : `Started ${formatShortDate(active.workoutDate)}`} · {doneSets} {doneSets === 1 ? 'set' : 'sets'} saved ·{' '}
             {active.entries.map((e) => e.exercise.name).slice(0, 3).join(', ') || 'no exercises yet'}

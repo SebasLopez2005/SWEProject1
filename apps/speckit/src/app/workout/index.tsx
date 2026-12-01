@@ -9,6 +9,7 @@ import { reportRecordRendered } from '../../state/perf';
 import { useScoped, useSession } from '../../state/session';
 import { EntryCard } from '../../ui/EntryCard';
 import { RestBar } from '../../ui/RestBar';
+import { SyncBadge } from '../../ui/SyncBadge';
 import { AppText, Banner, Button, confirm, Screen } from '../../ui/kit';
 import { colors, space } from '../../ui/theme';
 
@@ -91,9 +92,7 @@ export default function ActiveWorkout() {
         <AppText variant="secondary" color={colors.muted}>
           {formatShortDate(workout.workoutDate)} · {doneSets} {doneSets === 1 ? 'set' : 'sets'}
         </AppText>
-        <AppText variant="caption" color={colors.success} accessibilityLabel="Saved on this device">
-          ● Saved on this device
-        </AppText>
+        <SyncBadge type="workout" id={workout.id} />
       </View>
       {error ? <Banner tone="danger">{error}</Banner> : null}
       <RestBar />

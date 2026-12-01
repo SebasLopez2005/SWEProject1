@@ -6,12 +6,23 @@ import { useFocusEffect } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import catalogFile from '../../assets/catalog/exercises.json';
 import type { CatalogFile } from '../data/catalog';
+import type { SqlDriver } from '../data/driver';
 import { openExpoDriver } from '../data/expoDriver';
-import { Repository } from '../data/repository';
+import { Repository, type RepositoryDeps } from '../data/repository';
 import type { Settings } from '../domain/types';
 import { createChangeBus, type ChangeBus, type ChangeScope } from './changes';
 
-type SessionValue = { repo: Repository; settings: Settings; bus: ChangeBus };
+type SessionValue = {
+  repo: Repository;
+  settings: Settings;
+  bus: ChangeBus;
+  driver: SqlDriver;
+  deps: RepositoryDeps;
+  /** Rebuilds the repository after the profile owner changed (sign-in / sign-out, research R20). */
+  reopen: () => Promise<Repository>;
+};
+
+const ALL_SCOPES: ChangeScope[] = ['activeWorkout', 'finishedWorkouts', 'routines', 'exercises', 'settings', 'rest', 'sync'];
 
 const SessionContext = createContext<SessionValue | null>(null);
 
@@ -24,21 +35,27 @@ export function SessionProvider({ children, fallback }: { children: ReactNode; f
     (async () => {
       const bus = createChangeBus();
       const driver = await openExpoDriver();
-      const repo = await Repository.open(
-        driver,
-        {
-          now: () => Date.now(),
-          uuid: () => Crypto.randomUUID(),
-          timezone: () => Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'UTC',
-          emit: (scopes) => bus.emit(scopes),
-        },
-        catalogFile as CatalogFile,
-      );
+      const deps: RepositoryDeps = {
+        now: () => Date.now(),
+        uuid: () => Crypto.randomUUID(),
+        timezone: () => Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'UTC',
+        emit: (scopes) => bus.emit(scopes),
+      };
+      const repo = await Repository.open(driver, deps, catalogFile as CatalogFile);
       const settings = await repo.getSettings();
       if (cancelled) return;
-      setValue({ repo, settings, bus });
+      let current = repo;
+      const reopen = async () => {
+        const next = await Repository.open(driver, deps, catalogFile as CatalogFile);
+        current = next;
+        const s = await next.getSettings();
+        setValue((v) => (v ? { ...v, repo: next, settings: s } : v));
+        bus.emit(ALL_SCOPES);
+        return next;
+      };
+      setValue({ repo, settings, bus, driver, deps, reopen });
       bus.subscribe(['settings'], () => {
-        repo.getSettings().then((s) => setValue((v) => (v ? { ...v, settings: s } : v)));
+        current.getSettings().then((s) => setValue((v) => (v ? { ...v, settings: s } : v)));
       });
     })().catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
     return () => {
