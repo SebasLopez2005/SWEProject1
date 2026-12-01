@@ -33,12 +33,12 @@ Single Expo project per plan.md: `src/app` (routes), `src/domain`, `src/data`, `
 
 **Purpose**: Project initialization and basic structure
 
-- [ ] T001 Create the Expo SDK 58 app in `apps/speckit` with `create-expo-app` (TypeScript template), keeping `.specify/` and `specs/`; set name "Fitness & Workout Log", slug `fitness-workout-log-speckit`, iOS bundle ID `com.swiftlycr.fitnesslog.speckit`, dark `userInterfaceStyle` in app.json
-- [ ] T002 Install `expo-router`, `expo-sqlite`, `expo-crypto`, `expo-glass-effect`, `expo-haptics` with `npx expo install`, and `vitest` as a dev dependency, in package.json
-- [ ] T003 [P] Configure strict TypeScript in tsconfig.json and ESLint (eslint-config-expo) in eslint.config.js; add `typecheck`, `lint`, `test` scripts to package.json
-- [ ] T004 [P] Configure Vitest for Node (no React Native) in vitest.config.ts, including `tests/**/*.test.ts`
+- [ ] T001 Create the Expo SDK 58 app in `apps/speckit` with `create-expo-app` (TypeScript template), keeping `.specify/` and `specs/`; set name "Fitness & Workout Log", slug `fitness-workout-log-speckit`, iOS bundle ID `com.swiftlycr.fitnesslog.speckit`, dark `userInterfaceStyle` in app.json (research R1)
+- [ ] T002 Install `expo-router`, `expo-sqlite`, `expo-crypto`, `expo-glass-effect`, `expo-haptics` with `npx expo install`, and `vitest` as a dev dependency, in package.json (research R1, R2, R4, R11)
+- [ ] T003 [P] Configure strict TypeScript in tsconfig.json and ESLint (eslint-config-expo) in eslint.config.js; add `typecheck`, `lint`, `test` scripts to package.json (Constitution VI)
+- [ ] T004 [P] Configure Vitest for Node (no React Native) in vitest.config.ts, including `tests/**/*.test.ts` (research R3)
 - [ ] T005 [P] Write the catalog builder in scripts/build-catalog.mjs per research R6: download the pinned revision, fail if SHA-256 differs, map logging type with the rule and override list, write assets/catalog/exercises.json (fields from `data-model.md` exercise.id, exercise.source_id, exercise.logging_type, exercise.primary_muscles, exercise.secondary_muscles, exercise.instructions); add `catalog:build` script
-- [ ] T006 Run `npm run catalog:build`, commit assets/catalog/exercises.json and record the exercise count and logging-type counts in specs/001-offline-workout-recording/research.md R6
+- [ ] T006 Run `npm run catalog:build`, commit assets/catalog/exercises.json and record the exercise count and logging-type counts in specs/001-offline-workout-recording/research.md R6 (research R6)
 
 ---
 
@@ -50,16 +50,16 @@ Single Expo project per plan.md: `src/app` (routes), `src/domain`, `src/data`, `
 
 ### Tests for the foundation (write first, expect failures)
 
-- [ ] T007 [P] Write unit tests for dates (today, `YYYY-MM-DD`, future check, timezone-independent) in tests/domain/dates.test.ts
-- [ ] T008 [P] Write unit tests for units (tenths parse/format, kg↔lb with 2.20462, one-decimal display, summing unrounded values) in tests/domain/units.test.ts
-- [ ] T009 [P] Write unit tests for validation of every constrained field in tests/domain/validation.test.ts
-- [ ] T010 Write repository foundation tests (migrations idempotent, catalog seed idempotent by stable ID, settings update writes exactly one outbox row, a thrown error inside a transaction leaves no rows) in tests/repository/foundation.test.ts
+- [ ] T007 [P] Write unit tests for dates (today, `YYYY-MM-DD`, future check, timezone-independent) in tests/domain/dates.test.ts (FR-011)
+- [ ] T008 [P] Write unit tests for units (tenths parse/format, kg↔lb with 2.20462, one-decimal display, summing unrounded values) in tests/domain/units.test.ts (FR-029)
+- [ ] T009 [P] Write unit tests for validation of every constrained field in tests/domain/validation.test.ts (FR-005, FR-019, FR-020, FR-026)
+- [ ] T010 Write repository foundation tests (migrations idempotent, catalog seed idempotent by stable ID, settings update writes exactly one outbox row, a thrown error inside a transaction leaves no rows) in tests/repository/foundation.test.ts (FR-013, FR-017)
 
 ### Implementation
 
 - [ ] T011 Define the `SqlDriver` port (`exec`, `all`, `get`, `run`, `transaction`) in src/data/driver.ts (research R3)
 - [ ] T012 [P] Implement the expo-sqlite adapter with WAL, foreign keys and `withExclusiveTransactionAsync` in src/data/expoDriver.ts (research R2)
-- [ ] T013 [P] Implement the node:sqlite adapter for tests in tests/nodeDriver.ts
+- [ ] T013 [P] Implement the node:sqlite adapter for tests in tests/nodeDriver.ts (research R3)
 - [ ] T014 Write migration v1 creating every table in `data-model.md` (profile, settings, exercise, workout, entry, set_row, routine, routine_item, device_state, outbox) with checks for `data-model.md` workout.state, set_row.state, set_row.phase, entry.unit, entry.rest_mode, entry.rest_s, workout.revision, profile.owner_kind, profile.schema_version and a partial unique index for one active workout per owner (FR-002) in src/data/schema.ts
 - [ ] T015 [P] Implement date helpers for `data-model.md` workout.workout_date in src/domain/dates.ts
 - [ ] T016 [P] Implement unit helpers for `data-model.md` set_row.actual_load_tenths, set_row.actual_unit and settings.unit in src/domain/units.ts (FR-029)
@@ -70,8 +70,8 @@ Single Expo project per plan.md: `src/app` (routes), `src/domain`, `src/data`, `
 - [ ] T021 Implement the repository core: open and migrate, `RepositoryError` codes from contracts/repository.md, `getSettings` and `updateSettings` for `data-model.md` settings.unit, settings.show_equivalent, settings.text_scale, settings.default_rest_s, with `data-model.md` profile.owner_id = `device`, in src/data/repository.ts
 - [ ] T022 [P] Define theme tokens (graphite, charcoal, champagne) and the compact type scale multiplied by `data-model.md` settings.text_scale in src/ui/theme.ts (UI-01, research R10)
 - [ ] T023 [P] Build the UI kit (Text with scale, Button with Liquid Glass and solid fallback, NumberField, Card, ListRow, Segmented, ConfirmDialog; 44 pt targets and accessibility labels) in src/ui/kit.tsx (UI-02, FR-032)
-- [ ] T024 Implement the session provider (open database, seed catalog on first launch, expose repository, `useScoped(scopes, loader)` that reloads only while focused) in src/state/session.tsx
-- [ ] T025 Create the root stack and native tabs (Train, Routines, Settings) with large titles in src/app/_layout.tsx and src/app/(tabs)/_layout.tsx
+- [ ] T024 Implement the session provider (open database, seed catalog on first launch, expose repository, `useScoped(scopes, loader)` that reloads only while focused) in src/state/session.tsx (FR-033, research R9)
+- [ ] T025 Create the root stack and native tabs (Train, Routines, Settings) with large titles in src/app/_layout.tsx and src/app/(tabs)/_layout.tsx, plus placeholder screens src/app/(tabs)/train.tsx, src/app/(tabs)/routines.tsx and src/app/(tabs)/settings.tsx so every story builds on its own (UI-04)
 - [ ] T026 Implement the first-launch unit choice and redirect when `data-model.md` settings.unit is null in src/app/onboarding/unit.tsx (FR-028)
 
 **Checkpoint**: `npm test` passes T007–T010; the app launches offline to the unit choice, then to empty tabs
@@ -88,14 +88,14 @@ Single Expo project per plan.md: `src/app` (routes), `src/domain`, `src/data`, `
 
 - [ ] T027 [P] [US1] Write tests for ad hoc prefill (previous set in entry, else latest completed working set, else empty; converted when units differ) in tests/domain/prefill.test.ts (FR-006)
 - [ ] T028 [P] [US1] Write tests for the summary (duration, completed counts, weighted volume in display unit, reps-only and timed totals separate) in tests/domain/summary.test.ts (FR-010)
-- [ ] T029 [P] [US1] Write repository tests for start/one active (`ACTIVE_EXISTS`), add entry, record by logging type with `VALIDATION`, edit, delete and renumber, undo delete, finish rules (`NOTHING_RECORDED`, empty entries dropped), discard with tombstone, one outbox row per mutation in tests/repository/workout.test.ts
+- [ ] T029 [P] [US1] Write repository tests for start/one active (`ACTIVE_EXISTS`), add entry, record by logging type with `VALIDATION`, edit, delete and renumber, undo delete, finish rules (`NOTHING_RECORDED`, empty entries dropped), discard with tombstone, one outbox row per mutation in tests/repository/workout.test.ts (FR-001, FR-002, FR-005, FR-008, FR-009, FR-013, FR-015)
 - [ ] T030 [P] [US1] Write a durability test: record 20 sets, close and reopen the database file, expect 20 done sets and the active workout; inject 3 storage failures and expect none recorded in tests/repository/durability.test.ts (SC-002, FR-012, FR-014)
 - [ ] T031 [P] [US1] Write tests for previous performance (latest finished workout only, reflects edits and deletions, "no previous record") and exercise search (case-insensitive substring, muscle filter, 10 recent first) in tests/repository/reads.test.ts (FR-007, FR-018)
 
 ### Implementation for User Story 1
 
-- [ ] T032 [P] [US1] Implement ad hoc prefill in src/domain/prefill.ts
-- [ ] T033 [P] [US1] Implement the summary calculator in src/domain/summary.ts
+- [ ] T032 [P] [US1] Implement ad hoc prefill in src/domain/prefill.ts (FR-006)
+- [ ] T033 [P] [US1] Implement the summary calculator in src/domain/summary.ts (FR-010)
 - [ ] T034 [US1] Implement `startWorkout`, `addEntry` (updates `data-model.md` exercise.last_used_at), `recordSet`, `editSet`, `deleteSet`, `deleteEntry`, `undoDelete` (stores `data-model.md` device_state.undo_snapshot), renumbering `data-model.md` entry.position and set_row.position, setting set_row.completed_at and workout.last_set_at in src/data/repository.ts
 - [ ] T035 [US1] Implement `finishWorkout` (ad hoc rules, `data-model.md` workout.finished_at), `discardWorkout`, `getActiveWorkout`, `getWorkout`, `previousPerformance`, `suggestSet` and `searchExercises` in src/data/repository.ts (FR-009, FR-015)
 - [ ] T036 [US1] Implement "Finish now" for a reopened workout with `data-model.md` workout.finished_at set to workout.last_set_at, plus a repository test in tests/repository/workout.test.ts (FR-014, clarification 3)
@@ -103,9 +103,9 @@ Single Expo project per plan.md: `src/app` (routes), `src/domain`, `src/data`, `
 - [ ] T038 [P] [US1] Build the inline set row (fields by `data-model.md` exercise.logging_type, prefilled values, single check-mark, inline validation message, done tint, row menu Edit/Delete) in src/ui/SetRow.tsx (FR-003, FR-004, FR-005, BL-06)
 - [ ] T039 [US1] Build the entry card (exercise name, "Last time" line, set rows, add set, delete entry with confirmation and Undo) in src/ui/EntryCard.tsx (FR-007, FR-008)
 - [ ] T040 [US1] Build the active workout screen (save-state label, entry cards, Add exercise, Finish, Discard with confirmation; subscribes to `activeWorkout` only and patches the changed row from the mutation result) in src/app/workout/index.tsx (FR-012, FR-016, FR-033)
-- [ ] T041 [US1] Build the Train tab (Start empty workout; resume prompt with Resume / Finish now / Discard when a workout is active) in src/app/(tabs)/train.tsx (FR-001, FR-002, FR-014)
+- [ ] T041 [US1] Replace the placeholder Train tab with the real one (Start empty workout; resume prompt with Resume / Finish now / Discard when a workout is active) in src/app/(tabs)/train.tsx (FR-001, FR-002, FR-014)
 - [ ] T042 [US1] Build the finish summary in src/app/workout/summary/[id].tsx (FR-010)
-- [ ] T043 [US1] Run quickstart scenarios 2–4 on the iPhone 17 Pro simulator in airplane mode; save screenshots in docs/part3/evidence/p1/
+- [ ] T043 [US1] Run quickstart scenarios 2–4 on the iPhone 17 Pro simulator in airplane mode; save screenshots in docs/part3/evidence/p1/ (SC-001)
 
 **Checkpoint**: User Story 1 is the MVP and works on its own
 
@@ -120,14 +120,14 @@ Single Expo project per plan.md: `src/app` (routes), `src/domain`, `src/data`, `
 ### Tests for User Story 2 (write first, expect failures)
 
 - [ ] T044 [P] [US2] Write tests for planned-row prefill (target first, load from the latest completed working set when the target has none) in tests/domain/prefill.test.ts (FR-006, clarification 1)
-- [ ] T045 [P] [US2] Write repository tests for routines (save, `DUPLICATE_NAME` ignoring case and spaces, reorder, delete), start from routine (pending rows with targets, snapshot unaffected by later edit or delete), skip/unskip, undo done, extra sets, planned finish (`NEEDS_CONFIRMATION` with pending count, pending → skipped, planned vs completed in summary) in tests/repository/routine.test.ts
+- [ ] T045 [P] [US2] Write repository tests for routines (save, `DUPLICATE_NAME` ignoring case and spaces, reorder, delete), start from routine (pending rows with targets, snapshot unaffected by later edit or delete), skip/unskip, undo done, extra sets, planned finish (`NEEDS_CONFIRMATION` with pending count, pending → skipped, planned vs completed in summary) in tests/repository/routine.test.ts (FR-019, FR-021, FR-022, FR-023, FR-024)
 
 ### Implementation for User Story 2
 
-- [ ] T046 [P] [US2] Implement planned-row prefill in src/domain/prefill.ts
+- [ ] T046 [P] [US2] Implement planned-row prefill in src/domain/prefill.ts (FR-006)
 - [ ] T047 [US2] Implement `saveRoutine`, `deleteRoutine`, `listRoutines`, `getRoutine` validating `data-model.md` routine.name, routine_item.set_count, routine_item.target_reps, routine_item.target_seconds, routine_item.target_load_tenths, routine_item.target_rir_min, routine_item.target_rir_max, routine_item.rest_mode in src/data/repository.ts
 - [ ] T048 [US2] Implement `startFromRoutine` (snapshot to entries and pending rows with `data-model.md` set_row.target_reps, set_row.target_seconds, set_row.target_load_tenths, set_row.target_unit, set_row.target_rir_min, set_row.target_rir_max, workout.routine_id, workout.routine_name, entry.planned), `skipSet`, `unskipSet`, `undoSet`, extra sets on planned workouts and planned finish rules in src/data/repository.ts (FR-021, FR-023, FR-024)
-- [ ] T049 [P] [US2] Build the Routines tab (list with exercise summary, New routine, delete with named confirmation) in src/app/(tabs)/routines.tsx (FR-019)
+- [ ] T049 [P] [US2] Replace the placeholder Routines tab with the routine list (list with exercise summary, New routine, delete with named confirmation) in src/app/(tabs)/routines.tsx (FR-019)
 - [ ] T050 [US2] Build the routine editor (name, add exercise via picker, reorder, set count, rep or time target by logging type, optional load and unit, RIR range, rest default/custom/off; inline errors) in src/app/routine/[id].tsx (FR-019, FR-020)
 - [ ] T051 [US2] Extend SetRow with the target caption, Skip/Unskip and Undo for done rows in src/ui/SetRow.tsx (FR-022)
 - [ ] T052 [US2] Add routine start buttons to the Train tab and the planned-finish confirmation ("N planned sets will be saved as skipped") to the workout screen in src/app/(tabs)/train.tsx and src/app/workout/index.tsx (FR-024)
@@ -145,15 +145,15 @@ Single Expo project per plan.md: `src/app` (routes), `src/domain`, `src/data`, `
 
 ### Tests for User Story 3 (write first, expect failures)
 
-- [ ] T054 [P] [US3] Write tests for the rest state machine (start from deadline, pause stores remaining, resume, +30 s, skip, never negative after the deadline) in tests/domain/rest.test.ts
+- [ ] T054 [P] [US3] Write tests for the rest state machine (start from deadline, pause stores remaining, resume, +30 s, skip, never negative after the deadline) in tests/domain/rest.test.ts (FR-027)
 - [ ] T055 [P] [US3] Write repository tests: rest starts only when another working set remains, uses entry rest or `data-model.md` settings.default_rest_s, respects `off`, replaces the previous countdown, clears on undo of its set, finish and discard in tests/repository/rest.test.ts (FR-026, FR-027)
 
 ### Implementation for User Story 3
 
-- [ ] T056 [P] [US3] Implement the rest state machine in src/domain/rest.ts
+- [ ] T056 [P] [US3] Implement the rest state machine in src/domain/rest.ts (FR-027)
 - [ ] T057 [US3] Update `recordSet`, `undoSet`, `finishWorkout`, `discardWorkout` to set or clear `data-model.md` device_state.rest_set_id, device_state.rest_deadline_at and device_state.rest_remaining_ms in the same transaction, and add `restControl` and `getRestState` in src/data/repository.ts
-- [ ] T058 [P] [US3] Implement a one-second rest clock that derives remaining time from the stored deadline in src/state/restClock.ts
-- [ ] T059 [US3] Build the rest bar (remaining time, Pause/Resume, +30 s, Skip; accessible live label) and place it on the workout screen in src/ui/RestBar.tsx and src/app/workout/index.tsx
+- [ ] T058 [P] [US3] Implement a one-second rest clock that derives remaining time from the stored deadline in src/state/restClock.ts (FR-027)
+- [ ] T059 [US3] Build the rest bar (remaining time, Pause/Resume, +30 s, Skip; accessible live label) and place it on the workout screen in src/ui/RestBar.tsx and src/app/workout/index.tsx (FR-027)
 - [ ] T060 [US3] Run quickstart scenario 6 on the simulator; save screenshots in docs/part3/evidence/p1/
 
 **Checkpoint**: rest works without changing Stories 1–2 behaviour
@@ -173,8 +173,8 @@ Single Expo project per plan.md: `src/app` (routes), `src/domain`, `src/data`, `
 ### Implementation for User Story 4
 
 - [ ] T062 [US4] Implement `saveWorkoutAsRoutine` and `startWorkout({ date })` for `data-model.md` workout.workout_date in src/data/repository.ts
-- [ ] T063 [P] [US4] Add "Save as routine" (name field, review list, "use results as targets" switch) to src/app/workout/summary/[id].tsx
-- [ ] T064 [P] [US4] Add "Log an earlier workout" with a date picker that disables future dates to src/app/(tabs)/train.tsx
+- [ ] T063 [P] [US4] Add "Save as routine" (name field, review list, "use results as targets" switch) to src/app/workout/summary/[id].tsx (FR-025)
+- [ ] T064 [P] [US4] Add "Log an earlier workout" with a date picker that disables future dates to src/app/(tabs)/train.tsx (FR-011)
 - [ ] T065 [US4] Run quickstart scenario 7 on the simulator; save screenshots in docs/part3/evidence/p1/
 
 ---
@@ -192,11 +192,11 @@ Single Expo project per plan.md: `src/app` (routes), `src/domain`, `src/data`, `
 
 ### Implementation for User Story 5
 
-- [ ] T068 [P] [US5] Implement weight formatting in src/domain/format.ts and use it in SetRow, EntryCard and the summary
-- [ ] T069 [US5] Build the Settings tab (unit, show equivalent, text size 100–200 %, default rest) in src/app/(tabs)/settings.tsx (FR-026, FR-028, FR-030, FR-032)
+- [ ] T068 [P] [US5] Implement weight formatting in src/domain/format.ts and use it in SetRow, EntryCard and the summary (FR-030)
+- [ ] T069 [US5] Replace the placeholder Settings tab with the settings screen (unit, show equivalent, text size 100–200 %, default rest) in src/app/(tabs)/settings.tsx (FR-026, FR-028, FR-030, FR-032)
 - [ ] T070 [US5] Add the per-row unit switch with a Convert / Keep prompt that writes `data-model.md` entry.unit in src/ui/SetRow.tsx and `setEntryUnit` in src/data/repository.ts (FR-031)
 - [ ] T071 [US5] Make set rows wrap to two lines above 150 % text and check every P1 screen for clipped content in src/ui/SetRow.tsx and src/ui/kit.tsx (FR-032)
-- [ ] T072 [US5] Run quickstart scenarios 8–9 on the simulator; save screenshots in docs/part3/evidence/p1/
+- [ ] T072 [US5] Run quickstart scenarios 8–9 on the simulator; save screenshots in docs/part3/evidence/p1/ (SC-006, SC-007)
 
 ---
 
@@ -206,9 +206,10 @@ Single Expo project per plan.md: `src/app` (routes), `src/domain`, `src/data`, `
 
 - [ ] T073 [P] Add a development-only generator of 30 finished workouts, gated behind `__DEV__` and a Settings "Developer" section hidden in release builds, in src/data/devSeed.ts (needed for SC-003; Constitution "explicitly gated" shortcuts)
 - [ ] T074 Measure SC-003 (one tap, under 0.5 s with 30 workouts) and SC-005 / quickstart scenario 10 (UI-04 density) on the simulator; record results in docs/part3/evidence/p1/README.md
-- [ ] T075 [P] Audit accessibility labels, 44 pt targets and VoiceOver order on all P1 screens; fix in src/ui/ and src/app/
-- [ ] T076 [P] Write apps/speckit/README.md (setup, scripts, catalog licence and attribution, how to run quickstart)
+- [ ] T075 [P] Audit accessibility labels, 44 pt targets and VoiceOver order on all P1 screens; fix in src/ui/ and src/app/ (FR-032)
+- [ ] T076 [P] Write apps/speckit/README.md (setup, scripts, catalog licence and attribution, how to run quickstart) (Constitution I catalog attribution)
 - [ ] T077 Run `npm run typecheck`, `npm run lint`, `npm test` and the full quickstart; list anything not verified in docs/part3/evidence/p1/README.md (Constitution VI)
+- [ ] T078 Time one person new to the app (not the developer) starting an ad hoc workout, adding an exercise, recording three sets and finishing without help; record the time and any confusion in docs/part3/evidence/p1/README.md (SC-004)
 
 ---
 

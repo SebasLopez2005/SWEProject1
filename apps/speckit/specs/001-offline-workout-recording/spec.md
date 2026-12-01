@@ -388,6 +388,6 @@ text to 200 % and complete Story 1's flow.
   exercise comes from the catalog, whose logging types are fixed.
 - Warm-up and mobility blocks (TR-04, TR-05) are not in this slice. Constitution VII's slice list
   does not place them; the team must assign them to a slice before planning P3.
-- Undo after deletion is available until the lifter makes another change or leaves the workout,
-  and for at least 5 seconds.
+- Undo after deletion is available until the lifter makes another change to the workout or
+  leaves the workout screen. There is no fixed time limit.
 - The Lock Screen rest countdown and rest-end notification (TR-13) are P5.
