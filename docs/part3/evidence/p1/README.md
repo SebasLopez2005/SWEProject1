@@ -89,3 +89,7 @@ Quickstart scenario 6 on the simulator, plus the automated suite.
 Not exercised in the simulator (covered by tests): no countdown after the last planned set, "no
 rest" entries, clearing on undo, finish or discard. The Lock Screen countdown and rest-end
 alert are TR-13 (P5).
+
+## User Story 4 checkpoint
+
+Simulator: Finish now with skip confirmation, summary "2 of 4 planned", save workout as routine with results as targets, earlier-date stepper (Nov 28) and summary showing "Duration: Not recorded" (`us4-07-earlier-date-summary.png`). Earlier US4 screenshots were verified live but not saved.

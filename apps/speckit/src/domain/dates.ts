@@ -29,3 +29,18 @@ export function formatShortDate(date: string): string {
   const [, m, d] = date.split('-').map(Number);
   return `${MONTHS[m - 1]} ${d}`;
 }
+
+/** Calendar arithmetic on YYYY-MM-DD strings (UTC so DST never shifts the day). */
+export function addDays(date: string, days: number): string {
+  const [y, m, d] = date.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d + days));
+  return `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`;
+}
+
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** "Thu, Nov 27" for the earlier-date stepper. */
+export function formatDayDate(date: string): string {
+  const [y, m, d] = date.split('-').map(Number);
+  return `${DAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}, ${formatShortDate(date)}`;
+}

@@ -144,6 +144,16 @@ Each item resolves an open point of the Technical Context or a constitution rule
 - **Alternatives considered:** Detox or Maestro end-to-end suites (valuable, but setup time does
   not fit the December 4 deadline; listed as a gap).
 
+## R13. Choosing an earlier workout date (added during T064)
+
+- **Decision:** an in-app day stepper (‹ day ›) that starts at yesterday and cannot move past
+  today, instead of the native date picker.
+- **Rationale:** FR-011 only needs today or a past date. The native picker is an extra native
+  module, which would need a new native build late in the slice; the stepper cannot select a future
+  date at all, so the rule holds by construction, and the repository still rejects future dates.
+- **Alternatives considered:** `@react-native-community/datetimepicker` (native rebuild; reconsider
+  if lifters need to jump many weeks back).
+
 ## Open points
 
 None block planning. Deferred from the spec: the undo window (at least 5 s, until the next
