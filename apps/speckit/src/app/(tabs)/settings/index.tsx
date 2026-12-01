@@ -1,12 +1,14 @@
 // T069 — settings (FR-026, FR-028, FR-030, FR-032): preferred unit, show the equivalent, text
 // size and default rest. Changing the unit converts what is displayed; stored sets never change.
+import { router, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Switch, View } from 'react-native';
 import { seedFinishedWorkouts } from '../../../data/devSeed';
 import { formatLoad } from '../../../domain/format';
 import type { Settings, TextScale, Unit } from '../../../domain/types';
 import { useSession } from '../../../state/session';
-import { AppText, Banner, Button, Card, Screen, SectionHeader, Segmented } from '../../../ui/kit';
+import { useSync } from '../../../state/sync';
+import { AppText, Banner, Button, Card, Group, ListRow, Screen, SectionHeader, Segmented } from '../../../ui/kit';
 import { colors, space } from '../../../ui/theme';
 
 const SCALES: readonly TextScale[] = [100, 125, 150, 175, 200];
@@ -21,6 +23,16 @@ function formatRest(s: number) {
 
 export default function SettingsScreen() {
   const { repo, settings } = useSession();
+  const sync = useSync();
+  const accountSubtitle = !sync.gateway
+    ? 'Cloud sync isn’t set up in this build'
+    : sync.profile.ownerKind !== 'account'
+      ? 'Create an account to upload your workouts'
+      : sync.conflicts.length
+        ? `${sync.conflicts.length} need${sync.conflicts.length === 1 ? 's' : ''} attention`
+        : sync.pending
+          ? `${sync.pending} waiting to upload`
+          : 'Everything is uploaded';
   const [error, setError] = useState<string | null>(null);
   const unit: Unit = settings.unit ?? 'kg';
   const scaleIndex = SCALES.indexOf(settings.textScale);
@@ -50,6 +62,16 @@ export default function SettingsScreen() {
   return (
     <Screen>
       {error ? <Banner tone="danger">{error}</Banner> : null}
+
+      <SectionHeader title="Account" />
+      <Group>
+        <ListRow
+          title={sync.profile.ownerKind === 'account' ? (sync.profile.email ?? 'Signed in') : 'Back up and sync'}
+          subtitle={accountSubtitle}
+          onPress={() => router.push('/settings/account' as Href)}
+          accessibilityLabel={`Account. ${accountSubtitle}`}
+        />
+      </Group>
 
       <SectionHeader title="Weight" />
       <Card>

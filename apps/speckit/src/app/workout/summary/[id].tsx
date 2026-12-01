@@ -9,6 +9,7 @@ import { formatTenths, roundOne } from '../../../domain/units';
 import type { RoutineItemInput } from '../../../data/repository';
 import { useScoped, useSession } from '../../../state/session';
 import { AppText, Banner, Button, Card, Group, ListRow, Screen, SectionHeader, useTextScale } from '../../../ui/kit';
+import { SyncBadge } from '../../../ui/SyncBadge';
 import { colors, MIN_TARGET, radius, space, typeScale } from '../../../ui/theme';
 
 export default function Summary() {
@@ -103,9 +104,7 @@ export default function Summary() {
           <ListRow key={e.name} title={e.name} value={`${e.doneSets} ${e.doneSets === 1 ? 'set' : 'sets'}`} />
         ))}
       </Group>
-      <AppText variant="secondary" color={colors.muted}>
-        Saved on this phone. It will be ready to upload once accounts arrive.
-      </AppText>
+      <SyncBadge type="workout" id={workout.id} />
       {preview.length > 0 && !saveState?.ok ? (
         <>
           <SectionHeader title="Save as routine" />

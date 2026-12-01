@@ -20,6 +20,7 @@ export default function SettingsStack() {
       }}
     >
       <Stack.Screen name="index" options={{ title: 'Settings' }} />
+      <Stack.Screen name="account" options={{ title: 'Account', headerLargeTitle: false, headerBackTitle: 'Settings' }} />
     </Stack>
   );
 }
