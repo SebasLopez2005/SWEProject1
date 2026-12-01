@@ -193,7 +193,42 @@ DELETE FROM entry WHERE workout_id NOT IN (SELECT id FROM workout);
 DELETE FROM routine_item WHERE routine_id NOT IN (SELECT id FROM routine);
 `;
 
-const MIGRATIONS: readonly string[] = [V1, V2, V3];
+// v4 — P3 custom exercises and the body-figure setting (specs/003-history-library/data-model.md).
+const V4 = `
+ALTER TABLE exercise ADD COLUMN owner_id TEXT;
+ALTER TABLE exercise ADD COLUMN custom INTEGER NOT NULL DEFAULT 0 CHECK (custom IN (0, 1));
+ALTER TABLE exercise ADD COLUMN archived INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0, 1));
+ALTER TABLE exercise ADD COLUMN ever_used INTEGER NOT NULL DEFAULT 0 CHECK (ever_used IN (0, 1));
+ALTER TABLE exercise ADD COLUMN name_key TEXT NOT NULL DEFAULT '';
+ALTER TABLE exercise ADD COLUMN revision INTEGER NOT NULL DEFAULT 0;
+UPDATE exercise SET name_key = lower(replace(replace(name, ' ', ''), char(9), ''));
+UPDATE exercise SET ever_used = 1 WHERE id IN (SELECT e.exercise_id FROM entry e JOIN set_row s ON s.entry_id = e.id WHERE s.state = 'done');
+CREATE UNIQUE INDEX exercise_custom_name ON exercise (owner_id, name_key) WHERE custom = 1;
+CREATE INDEX exercise_name_key ON exercise (name_key);
+ALTER TABLE settings ADD COLUMN body_figure TEXT NOT NULL DEFAULT 'male' CHECK (body_figure IN ('male', 'female'));
+
+-- The outbox type check moves to the repository (sync/types.ts) so later slices can add record
+-- types without rebuilding this table again.
+CREATE TABLE outbox_v4 (
+  operation_id TEXT PRIMARY KEY,
+  local_seq INTEGER NOT NULL,
+  owner_id TEXT NOT NULL,
+  aggregate_type TEXT NOT NULL,
+  aggregate_id TEXT NOT NULL,
+  base_revision INTEGER NOT NULL DEFAULT 0,
+  schema_version INTEGER NOT NULL,
+  timezone TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+INSERT INTO outbox_v4 SELECT operation_id, local_seq, owner_id, aggregate_type, aggregate_id, base_revision, schema_version, timezone, payload, created_at FROM outbox;
+DROP TABLE outbox;
+ALTER TABLE outbox_v4 RENAME TO outbox;
+CREATE UNIQUE INDEX outbox_seq ON outbox (owner_id, local_seq);
+CREATE INDEX outbox_aggregate ON outbox (owner_id, aggregate_type, aggregate_id, local_seq);
+`;
+
+const MIGRATIONS: readonly string[] = [V1, V2, V3, V4];
 
 export async function migrate(driver: SqlDriver): Promise<void> {
   const row = await driver.get<{ user_version: number }>('PRAGMA user_version');

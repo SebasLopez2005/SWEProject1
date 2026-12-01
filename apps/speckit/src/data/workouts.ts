@@ -55,6 +55,9 @@ export type ExerciseRow = {
   primary_muscles: string;
   secondary_muscles: string;
   instructions: string;
+  custom?: number;
+  archived?: number;
+  ever_used?: number;
 };
 
 export function mapExercise(r: ExerciseRow): Exercise {
@@ -68,6 +71,9 @@ export function mapExercise(r: ExerciseRow): Exercise {
     primaryMuscles: JSON.parse(r.primary_muscles) as string[],
     secondaryMuscles: JSON.parse(r.secondary_muscles) as string[],
     instructions: r.instructions,
+    custom: r.custom === 1,
+    archived: r.archived === 1,
+    everUsed: r.ever_used === 1,
   };
 }
 

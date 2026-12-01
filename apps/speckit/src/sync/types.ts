@@ -1,7 +1,7 @@
 // T105 — types shared by every SyncGateway implementation (contracts/sync-gateway.md).
 
-export type SyncAggregateType = 'workout' | 'routine' | 'settings';
-export const SYNC_TYPES: readonly SyncAggregateType[] = ['workout', 'routine', 'settings'];
+export type SyncAggregateType = 'workout' | 'routine' | 'settings' | 'exercise';
+export const SYNC_TYPES: readonly SyncAggregateType[] = ['workout', 'routine', 'settings', 'exercise'];
 
 export type MutationOp = {
   operationId: string;

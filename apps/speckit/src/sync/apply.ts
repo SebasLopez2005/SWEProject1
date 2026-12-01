@@ -67,7 +67,15 @@ export type RoutinePayload = {
     restSeconds?: number | null;
   }[];
 };
-export type SettingsPayload = { unit: string | null; showEquivalent: boolean; textScale: number; defaultRestSeconds: number };
+export type SettingsPayload = { unit: string | null; showEquivalent: boolean; textScale: number; defaultRestSeconds: number; bodyFigure?: string };
+export type ExercisePayload = {
+  name: string;
+  loggingType: 'weight_reps' | 'reps' | 'seconds';
+  primaryMuscles: string[];
+  secondaryMuscles: string[];
+  archived: boolean;
+  everUsed: boolean;
+};
 
 const n = <T extends string | number>(v: T | null | undefined): T | null => (v === undefined ? null : v);
 
@@ -140,10 +148,28 @@ export async function applyRoutine(tx: SqlDriver, owner: string, id: string, p: 
 
 export async function applySettings(tx: SqlDriver, owner: string, p: SettingsPayload) {
   await tx.run(
-    `INSERT INTO settings (owner_id, unit, show_equivalent, text_scale, default_rest_s) VALUES (?, ?, ?, ?, ?)
+    `INSERT INTO settings (owner_id, unit, show_equivalent, text_scale, default_rest_s, body_figure) VALUES (?, ?, ?, ?, ?, ?)
      ON CONFLICT (owner_id) DO UPDATE SET unit = excluded.unit, show_equivalent = excluded.show_equivalent,
-       text_scale = excluded.text_scale, default_rest_s = excluded.default_rest_s`,
-    [owner, p.unit, p.showEquivalent ? 1 : 0, p.textScale, p.defaultRestSeconds],
+       text_scale = excluded.text_scale, default_rest_s = excluded.default_rest_s, body_figure = excluded.body_figure`,
+    [owner, p.unit, p.showEquivalent ? 1 : 0, p.textScale, p.defaultRestSeconds, p.bodyFigure === 'female' ? 'female' : 'male'],
+  );
+}
+
+/** P3: a custom exercise from another phone (FR-313). Catalog ids are never overwritten. */
+export async function applyExercise(tx: SqlDriver, owner: string, id: string, p: ExercisePayload) {
+  const existing = await tx.get<{ custom: number; owner_id: string | null }>('SELECT custom, owner_id FROM exercise WHERE id = ?', [id]);
+  if (existing && (existing.custom !== 1 || existing.owner_id !== owner)) throw new ApplyError('rejected', 'Conflicts with a library exercise.');
+  const key = normalizeName(p.name);
+  const clash = await tx.get('SELECT 1 FROM exercise WHERE name_key = ? AND id <> ? AND (custom = 0 OR owner_id = ?)', [key, id, owner]);
+  if (clash) throw new ApplyError('rejected', `An exercise named "${p.name}" already exists on this phone.`);
+  await tx.run(
+    `INSERT INTO exercise (id, source_id, name, logging_type, category, equipment, primary_muscles, secondary_muscles, instructions,
+       owner_id, custom, archived, ever_used, name_key, revision)
+     VALUES (?, ?, ?, ?, 'custom', 'other', ?, ?, '', ?, 1, ?, ?, ?, 0)
+     ON CONFLICT (id) DO UPDATE SET name = excluded.name, logging_type = excluded.logging_type,
+       primary_muscles = excluded.primary_muscles, secondary_muscles = excluded.secondary_muscles,
+       archived = excluded.archived, ever_used = MAX(exercise.ever_used, excluded.ever_used), name_key = excluded.name_key`,
+    [id, `custom:${id}`, p.name, p.loggingType, JSON.stringify(p.primaryMuscles ?? []), JSON.stringify(p.secondaryMuscles ?? []), owner, p.archived ? 1 : 0, p.everUsed ? 1 : 0, key],
   );
 }
 
@@ -166,6 +192,10 @@ export async function applyRemote(
     else await applyRoutine(tx, owner, id, payload as unknown as RoutinePayload, uuid, now);
   } else if (type === 'settings' && payload && !deleted) {
     await applySettings(tx, owner, payload as unknown as SettingsPayload);
+  } else if (type === 'exercise') {
+    // Used exercises are archived, never deleted (FW-13); a tombstone only removes an unused one.
+    if (deleted || !payload) await tx.run('DELETE FROM exercise WHERE id = ? AND owner_id = ? AND custom = 1 AND ever_used = 0', [id, owner]);
+    else await applyExercise(tx, owner, id, payload as unknown as ExercisePayload);
   }
 }
 
@@ -173,4 +203,5 @@ export const SCOPES_FOR: Record<SyncAggregateType, ('activeWorkout' | 'finishedW
   workout: ['activeWorkout', 'finishedWorkouts', 'exercises'],
   routine: ['routines'],
   settings: ['settings'],
+  exercise: ['exercises', 'finishedWorkouts', 'routines'],
 };

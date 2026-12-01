@@ -39,6 +39,7 @@ export type RepositoryErrorCode =
   | 'VALIDATION'
   | 'ACTIVE_EXISTS'
   | 'NOTHING_RECORDED'
+  | 'LAST_SET'
   | 'NEEDS_CONFIRMATION'
   | 'DUPLICATE_NAME'
   | 'NOT_FOUND'
@@ -65,7 +66,7 @@ export type RepositoryDeps = {
 
 const TEXT_SCALES: readonly TextScale[] = [100, 125, 150, 175, 200];
 
-type SettingsRow = { unit: Unit | null; show_equivalent: number; text_scale: number; default_rest_s: number };
+type SettingsRow = { unit: Unit | null; show_equivalent: number; text_scale: number; default_rest_s: number; body_figure: 'male' | 'female' };
 
 export class Repository {
   private constructor(
@@ -109,6 +110,7 @@ export class Repository {
       showEquivalent: r.show_equivalent === 1,
       textScale: r.text_scale as TextScale,
       defaultRestSeconds: r.default_rest_s,
+      bodyFigure: r.body_figure ?? 'male',
     };
   }
 
@@ -120,13 +122,14 @@ export class Repository {
     if (!TEXT_SCALES.includes(next.textScale)) {
       throw new RepositoryError('VALIDATION', 'Text size must be 100, 125, 150, 175 or 200 %.', 'textScale');
     }
+    if (next.bodyFigure !== 'male' && next.bodyFigure !== 'female') throw new RepositoryError('VALIDATION', 'Choose male or female.', 'bodyFigure');
     const rest = validateDefaultRest(next.defaultRestSeconds);
     if (!rest.ok) throw new RepositoryError('VALIDATION', rest.message, rest.field);
 
     await this.mutate(['settings'], async (tx) => {
       await tx.run(
-        'UPDATE settings SET unit = ?, show_equivalent = ?, text_scale = ?, default_rest_s = ? WHERE owner_id = ?',
-        [next.unit, next.showEquivalent ? 1 : 0, next.textScale, next.defaultRestSeconds, this.ownerId],
+        'UPDATE settings SET unit = ?, show_equivalent = ?, text_scale = ?, default_rest_s = ?, body_figure = ? WHERE owner_id = ?',
+        [next.unit, next.showEquivalent ? 1 : 0, next.textScale, next.defaultRestSeconds, next.bodyFigure, this.ownerId],
       );
       await appendOperation(tx, this.deps, {
         ownerId: this.ownerId,
@@ -138,6 +141,7 @@ export class Repository {
           showEquivalent: next.showEquivalent,
           textScale: next.textScale,
           defaultRestSeconds: next.defaultRestSeconds,
+          bodyFigure: next.bodyFigure,
         },
       });
     });
@@ -180,7 +184,11 @@ export class Repository {
     return tx.run('UPDATE device_state SET undo_snapshot = NULL WHERE id = 1');
   }
 
-  private async entryContext(db: SqlDriver, entryId: string) {
+  /**
+   * The entry's workout context. Recording, editing and removing work on finished workouts too
+   * (P3 FR-304, research R25); skip, undo and the unit switch stay active-only.
+   */
+  private async entryContext(db: SqlDriver, entryId: string, opts: { requireActive?: boolean } = {}) {
     const row = await db.get<{ workout_id: string; unit: Unit; state: string; logging_type: Exercise['loggingType']; exercise_id: string }>(
       `SELECT e.workout_id, e.unit, w.state, x.logging_type, e.exercise_id
          FROM entry e JOIN workout w ON w.id = e.workout_id JOIN exercise x ON x.id = e.exercise_id
@@ -188,8 +196,24 @@ export class Repository {
       [entryId],
     );
     if (!row) throw new RepositoryError('NOT_FOUND', 'That exercise is no longer in the workout.');
-    if (row.state !== 'active') throw new RepositoryError('VALIDATION', 'This workout is already finished.', 'workout');
+    if (opts.requireActive && row.state !== 'active') throw new RepositoryError('VALIDATION', 'This workout is already finished.', 'workout');
     return row;
+  }
+
+  private scopesFor(state: string, extra: ChangeScope[] = []): ChangeScope[] {
+    return state === 'active' ? ['activeWorkout', ...extra] : ['finishedWorkouts', 'exercises'];
+  }
+
+  /** P3 FR-305: a finished workout keeps at least one done set. */
+  private async assertKeepsADoneSet(db: SqlDriver, workoutId: string, removing: { setId?: string; entryId?: string }) {
+    const r = await db.get<{ n: number }>(
+      `SELECT COUNT(*) AS n FROM set_row s JOIN entry e ON e.id = s.entry_id
+        WHERE e.workout_id = ? AND s.state = 'done' AND s.id IS NOT ? AND e.id IS NOT ?`,
+      [workoutId, removing.setId ?? null, removing.entryId ?? null],
+    );
+    if ((r?.n ?? 0) === 0) {
+      throw new RepositoryError('LAST_SET', 'A finished workout needs at least one recorded set. Delete the workout instead.');
+    }
   }
 
   private checkActuals(type: Exercise['loggingType'], a: Actuals, entryUnit: Unit) {
@@ -237,10 +261,10 @@ export class Repository {
   /** FR-001: appends an exercise; FR-018 recent list. */
   async addEntry(workoutId: string, exerciseId: string): Promise<WorkoutView> {
     const settings = await this.getSettings();
-    return this.mutate(['activeWorkout', 'exercises'], async (tx) => {
+    const state = (await this.db.get<{ state: string }>('SELECT state FROM workout WHERE id = ?', [workoutId]))?.state ?? 'active';
+    return this.mutate(this.scopesFor(state, ['exercises']), async (tx) => {
       const w = await this.requireWorkout(tx, workoutId);
-      if (w.state !== 'active') throw new RepositoryError('VALIDATION', 'This workout is already finished.', 'workout');
-      const ex = await tx.get<{ id: string }>('SELECT id FROM exercise WHERE id = ?', [exerciseId]);
+      const ex = await tx.get<{ id: string }>('SELECT id FROM exercise WHERE id = ? AND (archived = 0 OR archived IS NULL)', [exerciseId]);
       if (!ex) throw new RepositoryError('NOT_FOUND', 'That exercise is not in the library.');
       await tx.run('INSERT INTO entry (id, workout_id, exercise_id, position, unit) VALUES (?, ?, ?, ?, ?)', [
         this.deps.uuid(),
@@ -263,7 +287,8 @@ export class Repository {
     const ctx = await this.entryContext(this.db, entryId);
     const a = this.checkActuals(ctx.logging_type, actuals, ctx.unit);
     const now = this.deps.now();
-    return this.mutate(['activeWorkout', 'rest'], async (tx) => {
+    const finished = ctx.state !== 'active';
+    return this.mutate(this.scopesFor(ctx.state, ['rest']), async (tx) => {
       if (setId) {
         const r = await tx.run(
           `UPDATE set_row SET state = 'done', actual_load_tenths = ?, actual_unit = ?, actual_reps = ?, actual_seconds = ?,
@@ -279,6 +304,9 @@ export class Repository {
           [this.deps.uuid(), entryId, (max?.p ?? 0) + 1, a.loadTenths ?? null, a.unit ?? null, a.reps ?? null, a.seconds ?? null, a.rir ?? null, now],
         );
       }
+      // CONTRACTS: ever_used is set in the completion transaction; it locks a custom exercise's type.
+      await tx.run('UPDATE exercise SET ever_used = 1 WHERE id = ?', [ctx.exercise_id]);
+      if (finished) return this.queueWorkout(tx, ctx.workout_id); // corrections never start rest
       await tx.run('UPDATE workout SET last_set_at = ? WHERE id = ?', [now, ctx.workout_id]);
       await this.clearUndoIn(tx);
       const view = await this.queueWorkout(tx, ctx.workout_id);
@@ -346,7 +374,7 @@ export class Repository {
     if (row.state !== 'done') throw new RepositoryError('VALIDATION', 'Only recorded sets can be edited.', 'state');
     const ctx = await this.entryContext(this.db, row.entry_id);
     const a = this.checkActuals(ctx.logging_type, actuals, ctx.unit);
-    return this.mutate(['activeWorkout'], async (tx) => {
+    return this.mutate(this.scopesFor(ctx.state), async (tx) => {
       await tx.run(
         'UPDATE set_row SET actual_load_tenths = ?, actual_unit = ?, actual_reps = ?, actual_seconds = ?, actual_rir = ? WHERE id = ?',
         [a.loadTenths ?? null, a.unit ?? null, a.reps ?? null, a.seconds ?? null, a.rir ?? null, setId],
@@ -363,11 +391,13 @@ export class Repository {
     if (!row) throw new RepositoryError('NOT_FOUND', 'That set no longer exists.');
     const ctx = await this.entryContext(this.db, row.entry_id as string);
     const snapshot: UndoSnapshot = { kind: 'set', workoutId: ctx.workout_id, row };
-    return this.mutate(['activeWorkout', 'rest'], async (tx) => {
+    const finished = ctx.state !== 'active';
+    if (finished) await this.assertKeepsADoneSet(this.db, ctx.workout_id, { setId });
+    return this.mutate(this.scopesFor(ctx.state, ['rest']), async (tx) => {
       await tx.run('DELETE FROM set_row WHERE id = ?', [setId]);
       await tx.run('UPDATE device_state SET rest_set_id = NULL, rest_deadline_at = NULL, rest_remaining_ms = NULL WHERE id = 1 AND rest_set_id = ?', [setId]);
       await tx.run('UPDATE set_row SET position = position - 1 WHERE entry_id = ? AND position > ?', [row.entry_id, row.position]);
-      await tx.run('UPDATE device_state SET undo_snapshot = ? WHERE id = 1', [JSON.stringify(snapshot)]);
+      if (!finished) await tx.run('UPDATE device_state SET undo_snapshot = ? WHERE id = 1', [JSON.stringify(snapshot)]);
       return this.queueWorkout(tx, ctx.workout_id);
     });
   }
@@ -376,13 +406,16 @@ export class Repository {
   async deleteEntry(entryId: string): Promise<WorkoutView> {
     const row = await this.db.get<Record<string, SqlValue>>(`SELECT ${ENTRY_COLUMNS.join(', ')} FROM entry WHERE id = ?`, [entryId]);
     if (!row) throw new RepositoryError('NOT_FOUND', 'That exercise is no longer in the workout.');
-    await this.entryContext(this.db, entryId);
+    const ctx = await this.entryContext(this.db, entryId);
+    const finished = ctx.state !== 'active';
+    if (finished) await this.assertKeepsADoneSet(this.db, ctx.workout_id, { entryId });
     const sets = await this.db.all<Record<string, SqlValue>>(`SELECT ${SET_COLUMNS.join(', ')} FROM set_row WHERE entry_id = ? ORDER BY position`, [entryId]);
     const snapshot: UndoSnapshot = { kind: 'entry', workoutId: row.workout_id as string, row, sets };
-    return this.mutate(['activeWorkout'], async (tx) => {
+    return this.mutate(this.scopesFor(ctx.state), async (tx) => {
+      await tx.run('DELETE FROM set_row WHERE entry_id = ?', [entryId]);
       await tx.run('DELETE FROM entry WHERE id = ?', [entryId]);
       await tx.run('UPDATE entry SET position = position - 1 WHERE workout_id = ? AND position > ?', [row.workout_id, row.position]);
-      await tx.run('UPDATE device_state SET undo_snapshot = ? WHERE id = 1', [JSON.stringify(snapshot)]);
+      if (!finished) await tx.run('UPDATE device_state SET undo_snapshot = ? WHERE id = 1', [JSON.stringify(snapshot)]);
       return this.queueWorkout(tx, row.workout_id as string);
     });
   }
@@ -390,7 +423,7 @@ export class Repository {
   /** FR-031: unit for this entry's later rows; recorded sets keep their own unit. */
   async setEntryUnit(entryId: string, unit: Unit): Promise<WorkoutView> {
     if (unit !== 'kg' && unit !== 'lb') throw new RepositoryError('VALIDATION', 'Choose kg or lb.', 'unit');
-    const ctx = await this.entryContext(this.db, entryId);
+    const ctx = await this.entryContext(this.db, entryId, { requireActive: true });
     if (ctx.unit === unit) return this.requireWorkout(this.db, ctx.workout_id);
     return this.mutate(['activeWorkout'], async (tx) => {
       await tx.run('UPDATE entry SET unit = ? WHERE id = ?', [unit, entryId]);
@@ -654,7 +687,7 @@ export class Repository {
   private async changeSetState(setId: string, from: 'pending' | 'skipped' | 'done', to: 'pending' | 'skipped', scopes: ChangeScope[]) {
     const row = await this.db.get<{ entry_id: string; state: string }>('SELECT entry_id, state FROM set_row WHERE id = ?', [setId]);
     if (!row || row.state !== from) throw new RepositoryError('NOT_FOUND', 'That set has already changed.');
-    const ctx = await this.entryContext(this.db, row.entry_id);
+    const ctx = await this.entryContext(this.db, row.entry_id, { requireActive: true });
     return this.mutate(scopes, async (tx) => {
       // Undo keeps the last actual values as the row's editable draft (data-model.md set_row).
       await tx.run(`UPDATE set_row SET state = ?${from === 'done' ? ', completed_at = NULL' : ''} WHERE id = ?`, [to, setId]);
