@@ -1,0 +1,160 @@
+// T014 — migrations for every table in specs/001-offline-workout-recording/data-model.md.
+// Shared by the app and the tests, so both run the same SQL (research R3).
+import type { SqlDriver } from './driver';
+
+export const SCHEMA_VERSION = 1;
+
+const V1 = `
+CREATE TABLE profile (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  owner_id TEXT NOT NULL,
+  owner_kind TEXT NOT NULL CHECK (owner_kind IN ('device', 'account')),
+  catalog_version TEXT,
+  schema_version INTEGER NOT NULL
+);
+
+CREATE TABLE settings (
+  owner_id TEXT PRIMARY KEY,
+  unit TEXT CHECK (unit IN ('kg', 'lb')),
+  show_equivalent INTEGER NOT NULL DEFAULT 1 CHECK (show_equivalent IN (0, 1)),
+  text_scale INTEGER NOT NULL DEFAULT 100 CHECK (text_scale IN (100, 125, 150, 175, 200)),
+  default_rest_s INTEGER NOT NULL DEFAULT 120 CHECK (default_rest_s BETWEEN 15 AND 600)
+);
+
+CREATE TABLE exercise (
+  id TEXT PRIMARY KEY,
+  source_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  logging_type TEXT NOT NULL CHECK (logging_type IN ('weight_reps', 'reps', 'seconds')),
+  category TEXT NOT NULL,
+  equipment TEXT NOT NULL,
+  primary_muscles TEXT NOT NULL DEFAULT '[]',
+  secondary_muscles TEXT NOT NULL DEFAULT '[]',
+  instructions TEXT NOT NULL DEFAULT '',
+  last_used_at INTEGER
+);
+CREATE INDEX exercise_recent ON exercise (last_used_at DESC);
+
+CREATE TABLE workout (
+  id TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL,
+  workout_date TEXT NOT NULL CHECK (workout_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  state TEXT NOT NULL CHECK (state IN ('active', 'finished')),
+  started_at INTEGER,
+  finished_at INTEGER,
+  last_set_at INTEGER,
+  routine_id TEXT,
+  routine_name TEXT,
+  revision INTEGER NOT NULL DEFAULT 0
+);
+-- FR-002: at most one active workout per owner.
+CREATE UNIQUE INDEX workout_one_active ON workout (owner_id) WHERE state = 'active';
+CREATE INDEX workout_history ON workout (owner_id, state, workout_date DESC, id);
+
+CREATE TABLE entry (
+  id TEXT PRIMARY KEY,
+  workout_id TEXT NOT NULL REFERENCES workout (id) ON DELETE CASCADE,
+  exercise_id TEXT NOT NULL REFERENCES exercise (id),
+  position INTEGER NOT NULL CHECK (position >= 1),
+  unit TEXT NOT NULL CHECK (unit IN ('kg', 'lb')),
+  rest_mode TEXT NOT NULL DEFAULT 'default' CHECK (rest_mode IN ('default', 'custom', 'off')),
+  rest_s INTEGER CHECK (rest_s IS NULL OR rest_s BETWEEN 15 AND 600),
+  planned INTEGER NOT NULL DEFAULT 0 CHECK (planned IN (0, 1))
+);
+CREATE INDEX entry_workout ON entry (workout_id, position);
+CREATE INDEX entry_exercise ON entry (exercise_id);
+
+CREATE TABLE set_row (
+  id TEXT PRIMARY KEY,
+  entry_id TEXT NOT NULL REFERENCES entry (id) ON DELETE CASCADE,
+  position INTEGER NOT NULL CHECK (position >= 1),
+  phase TEXT NOT NULL DEFAULT 'working' CHECK (phase IN ('working')),
+  state TEXT NOT NULL CHECK (state IN ('pending', 'done', 'skipped')),
+  target_reps INTEGER CHECK (target_reps IS NULL OR target_reps BETWEEN 1 AND 999),
+  target_seconds INTEGER CHECK (target_seconds IS NULL OR target_seconds >= 1),
+  target_load_tenths INTEGER CHECK (target_load_tenths IS NULL OR target_load_tenths BETWEEN 0 AND 9999),
+  target_unit TEXT CHECK (target_unit IS NULL OR target_unit IN ('kg', 'lb')),
+  target_rir_min INTEGER CHECK (target_rir_min IS NULL OR target_rir_min BETWEEN 0 AND 5),
+  target_rir_max INTEGER CHECK (target_rir_max IS NULL OR target_rir_max BETWEEN 0 AND 5),
+  actual_load_tenths INTEGER CHECK (actual_load_tenths IS NULL OR actual_load_tenths BETWEEN 0 AND 9999),
+  actual_unit TEXT CHECK (actual_unit IS NULL OR actual_unit IN ('kg', 'lb')),
+  actual_reps INTEGER CHECK (actual_reps IS NULL OR actual_reps BETWEEN 1 AND 999),
+  actual_seconds INTEGER CHECK (actual_seconds IS NULL OR actual_seconds >= 1),
+  actual_rir INTEGER CHECK (actual_rir IS NULL OR actual_rir BETWEEN 0 AND 5),
+  completed_at INTEGER,
+  CHECK (target_rir_min IS NULL OR target_rir_max IS NULL OR target_rir_min <= target_rir_max)
+);
+CREATE INDEX set_entry ON set_row (entry_id, position);
+
+CREATE TABLE routine (
+  id TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL,
+  name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 60),
+  name_key TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  revision INTEGER NOT NULL DEFAULT 0
+);
+-- FR-019: unique per owner ignoring case and spaces.
+CREATE UNIQUE INDEX routine_name ON routine (owner_id, name_key);
+
+CREATE TABLE routine_item (
+  id TEXT PRIMARY KEY,
+  routine_id TEXT NOT NULL REFERENCES routine (id) ON DELETE CASCADE,
+  position INTEGER NOT NULL CHECK (position >= 1),
+  exercise_id TEXT NOT NULL REFERENCES exercise (id),
+  set_count INTEGER NOT NULL CHECK (set_count BETWEEN 1 AND 20),
+  target_reps INTEGER CHECK (target_reps IS NULL OR target_reps BETWEEN 1 AND 999),
+  target_seconds INTEGER CHECK (target_seconds IS NULL OR target_seconds >= 1),
+  target_load_tenths INTEGER CHECK (target_load_tenths IS NULL OR target_load_tenths BETWEEN 0 AND 9999),
+  target_unit TEXT CHECK (target_unit IS NULL OR target_unit IN ('kg', 'lb')),
+  target_rir_min INTEGER CHECK (target_rir_min IS NULL OR target_rir_min BETWEEN 0 AND 5),
+  target_rir_max INTEGER CHECK (target_rir_max IS NULL OR target_rir_max BETWEEN 0 AND 5),
+  rest_mode TEXT NOT NULL DEFAULT 'default' CHECK (rest_mode IN ('default', 'custom', 'off')),
+  rest_s INTEGER CHECK (rest_s IS NULL OR rest_s BETWEEN 15 AND 600),
+  CHECK (target_rir_min IS NULL OR target_rir_max IS NULL OR target_rir_min <= target_rir_max)
+);
+CREATE INDEX routine_item_order ON routine_item (routine_id, position);
+
+-- Device-only state: never synced (CONTRACTS.md).
+CREATE TABLE device_state (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  rest_set_id TEXT,
+  rest_deadline_at INTEGER,
+  rest_remaining_ms INTEGER,
+  undo_snapshot TEXT
+);
+
+-- Pending changes for P2 upload (FR-013, contracts/outbox-operation.schema.json).
+CREATE TABLE outbox (
+  operation_id TEXT PRIMARY KEY,
+  local_seq INTEGER NOT NULL,
+  owner_id TEXT NOT NULL,
+  aggregate_type TEXT NOT NULL CHECK (aggregate_type IN ('workout', 'routine', 'settings')),
+  aggregate_id TEXT NOT NULL,
+  base_revision INTEGER NOT NULL DEFAULT 0,
+  schema_version INTEGER NOT NULL,
+  timezone TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX outbox_seq ON outbox (owner_id, local_seq);
+
+INSERT INTO profile (id, owner_id, owner_kind, catalog_version, schema_version)
+  VALUES (1, 'device', 'device', NULL, 1);
+INSERT INTO settings (owner_id) VALUES ('device');
+INSERT INTO device_state (id) VALUES (1);
+`;
+
+const MIGRATIONS: readonly string[] = [V1];
+
+export async function migrate(driver: SqlDriver): Promise<void> {
+  const row = await driver.get<{ user_version: number }>('PRAGMA user_version');
+  const current = row?.user_version ?? 0;
+  for (let v = current; v < MIGRATIONS.length; v++) {
+    await driver.transaction(async (tx) => {
+      await tx.exec(MIGRATIONS[v]);
+      await tx.exec(`PRAGMA user_version = ${v + 1}`);
+    });
+  }
+}

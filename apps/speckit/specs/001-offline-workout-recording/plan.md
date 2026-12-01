@@ -88,7 +88,7 @@ apps/speckit/
 │   ├── app/                           # Expo Router routes (contracts/screens.md)
 │   │   ├── _layout.tsx
 │   │   ├── onboarding/unit.tsx
-│   │   ├── (tabs)/_layout.tsx, train.tsx, routines.tsx, settings.tsx
+│   │   ├── (tabs)/_layout.tsx, (tabs)/{train,routines,settings}/_layout.tsx + index.tsx
 │   │   ├── routine/[id].tsx
 │   │   ├── workout/index.tsx, workout/summary/[id].tsx
 │   │   └── exercise-picker.tsx

@@ -13,6 +13,9 @@ Each item resolves an open point of the Technical Context or a constitution rule
   SDK 58 is the current stable release; SDK 59 is only a canary.
 - **Alternatives considered:** SDK 59 canary (unstable for a graded deadline); bare React Native
   (loses EAS Build and Expo Router, which the design assumes).
+- **Found in T002:** SDK 58 pins `react` 19.3.0 while a transitive `react-dom` 19.3.1 peer wants
+  19.3.1, so `npm install` fails with ERESOLVE. `apps/speckit/.npmrc` sets
+  `legacy-peer-deps=true`; `npx expo install --check` reports all Expo packages compatible.
 
 ## R2. On-device storage and transactions
 
@@ -64,9 +67,13 @@ Each item resolves an open point of the Technical Context or a constitution rule
   asset (ID, source ID, name, category, equipment, muscles, logging type, instructions). The app
   seeds it on first launch in one transaction and records the catalog version, so a later version
   upserts by ID.
-- **Logging type rule:** `stretching` category or a name containing "plank", "hold" or "wall sit"
-  → seconds; equipment `body only` or none → reps only; everything else → weight and reps. A short
+- **Logging type rule:** `stretching` category or a name containing "plank", "hold", "wall sit"
+  or "l-sit" → seconds; equipment `body only` or none → reps only; everything else → weight and reps. A short
   reviewed override list fixes known exceptions (for example weighted pull-ups stay reps only).
+- **Result (T006, 2026-11-30):** 876 exercises, SHA-256 verified: 650 weight and reps, 102 reps
+  only, 124 seconds (123 stretches and Plank). Reviewing every name-rule match during T006 found
+  that "hang" matched Olympic lifts (Hang Clean, Hang Snatch) and "Push Up to Side Plank" is a
+  repetition movement; "hang" was removed from the rule and the push-up added to the overrides.
 - **Rationale:** Constitution I pins the source; FR-017 requires offline use; the catalog has no
   logging type field, so a deterministic, reviewable rule is needed for FW-03.
 - **Alternatives considered:** downloading the catalog at first launch (breaks offline first run);
