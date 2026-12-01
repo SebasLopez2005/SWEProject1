@@ -1,12 +1,14 @@
 // T039 — one exercise in the active workout: "Last time" (FR-007), recorded rows, a draft row
 // prefilled with the next suggestion (FR-006), and remove-exercise with confirmation (FR-008).
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 import { formatShortDate } from '../domain/dates';
+import { prefillPlanned } from '../domain/prefill';
 import { formatTenths, formatWeight } from '../domain/units';
 import type { Actuals, Unit } from '../domain/types';
 import { RepositoryError, type EntryView, type PreviousPerformance } from '../data/repository';
 import { useSession } from '../state/session';
+import { describeTarget } from './describe';
 import { AppText, Card, confirm } from './kit';
 import { SetRow, valuesFrom, type RowValues } from './SetRow';
 import { colors, MIN_TARGET, space } from './theme';
@@ -45,9 +47,37 @@ export function EntryCard({ workoutId, entry, onChanged }: { workoutId: string; 
     return `Last time · ${formatShortDate(previous.date)}: ${previous.sets.map((s) => describeSet(s, type)).join(', ')}`;
   }, [previous, type]);
 
-  const record = async (setId: string | null, actuals: Actuals) => {
+  // Planned rows start from their target (clarification 1); an undone row keeps its last values.
+  const plannedInitial = useMemo(() => {
+    const latest = previous?.sets.length ? previous.sets[previous.sets.length - 1] : null;
+    const map = new Map<string, RowValues>();
+    for (const s of entry.sets) {
+      if (s.state !== 'pending') continue;
+      const hasDraft = s.actualReps != null || s.actualSeconds != null || s.actualLoadTenths != null;
+      map.set(
+        s.id,
+        hasDraft
+          ? valuesFrom({ loadTenths: s.actualLoadTenths, reps: s.actualReps, seconds: s.actualSeconds, rir: s.actualRir })
+          : valuesFrom(prefillPlanned({ loggingType: type, entryUnit: entry.unit, target: s, latestPrevious: latest })),
+      );
+    }
+    return map;
+  }, [entry.sets, entry.unit, previous, type]);
+  const hasPending = entry.sets.some((s) => s.state === 'pending');
+
+  const act = async (fn: () => Promise<unknown>) => {
     try {
-      if (setId) await repo.editSet(setId, actuals);
+      await fn();
+    } catch (e) {
+      Alert.alert('Not saved', e instanceof Error ? e.message : 'Try again.');
+    }
+    onChanged();
+  };
+
+  const record = async (setId: string | null, actuals: Actuals, pending = false) => {
+    try {
+      if (setId && pending) await repo.recordSet(entry.id, setId, actuals);
+      else if (setId) await repo.editSet(setId, actuals);
       else await repo.recordSet(entry.id, null, actuals);
       onChanged();
       return null;
@@ -108,20 +138,28 @@ export function EntryCard({ workoutId, entry, onChanged }: { workoutId: string; 
               ? `(${formatWeight(s.actualLoadTenths, s.actualUnit, s.actualUnit === 'kg' ? 'lb' : 'kg')})`
               : null
           }
-          onRecord={(a) => record(s.id, a)}
+          initial={plannedInitial.get(s.id)}
+          target={describeTarget(s, type)}
+          onRecord={(a) => record(s.id, a, s.state === 'pending')}
           onDelete={() => deleteSet(s.id, i + 1)}
+          onSkip={() => act(() => repo.skipSet(s.id))}
+          onUnskip={() => act(() => repo.unskipSet(s.id))}
+          onUndo={entry.planned ? () => act(() => repo.undoSet(s.id)) : undefined}
         />
       ))}
-      <SetRow
-        key={`draft-${entry.sets.length}`}
-        number={entry.sets.length + 1}
-        loggingType={type}
-        unit={entry.unit}
-        set={null}
-        initial={suggestion}
-        onRecord={(a) => record(null, a)}
-      />
-      {type === 'weight_reps' && settings.showEquivalent && suggestion?.load ? (
+      {/* Extra sets (FR-023): an ad hoc draft row once no planned row is waiting. */}
+      {!hasPending ? (
+        <SetRow
+          key={`draft-${entry.sets.length}`}
+          number={entry.sets.length + 1}
+          loggingType={type}
+          unit={entry.unit}
+          set={null}
+          initial={suggestion}
+          onRecord={(a) => record(null, a)}
+        />
+      ) : null}
+      {type === 'weight_reps' && settings.showEquivalent && suggestion?.load && !hasPending ? (
         <AppText variant="caption" color={colors.faint} style={{ marginLeft: 30 }}>
           Entering in {entry.unit}. {suggestion.load} {entry.unit} ={' '}
           {formatWeight(Math.round(Number(suggestion.load) * 10), entry.unit, other)}

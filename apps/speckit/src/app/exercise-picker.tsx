@@ -4,6 +4,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useDeferredValue, useEffect, useState } from 'react';
 import { FlatList, Pressable, ScrollView, TextInput, View } from 'react-native';
 import type { Exercise } from '../domain/types';
+import { deliverPick } from '../state/picker';
 import { useSession } from '../state/session';
 import { AppText, Banner, useTextScale } from '../ui/kit';
 import { colors, MIN_TARGET, radius, space, typeScale } from '../ui/theme';
@@ -13,7 +14,7 @@ const MUSCLES = ['chest', 'shoulders', 'triceps', 'biceps', 'lats', 'middle back
 const TYPE_LABEL: Record<Exercise['loggingType'], string> = { weight_reps: 'Weight & reps', reps: 'Reps only', seconds: 'Seconds' };
 
 export default function ExercisePicker() {
-  const { workoutId } = useLocalSearchParams<{ workoutId: string }>();
+  const { workoutId } = useLocalSearchParams<{ workoutId?: string }>();
   const { repo } = useSession();
   const scale = useTextScale();
   const [text, setText] = useState('');
@@ -32,6 +33,11 @@ export default function ExercisePicker() {
 
   const pick = async (e: Exercise) => {
     try {
+      if (!workoutId) {
+        deliverPick(e);
+        router.back();
+        return;
+      }
       await repo.addEntry(workoutId, e.id);
       router.back();
     } catch (err) {

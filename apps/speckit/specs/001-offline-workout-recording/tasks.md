@@ -119,19 +119,19 @@ Single Expo project per plan.md: `src/app` (routes), `src/domain`, `src/data`, `
 
 ### Tests for User Story 2 (write first, expect failures)
 
-- [ ] T044 [P] [US2] Write tests for planned-row prefill (target first, load from the latest completed working set when the target has none) in tests/domain/prefill.test.ts (FR-006, clarification 1)
-- [ ] T045 [P] [US2] Write repository tests for routines (save, `DUPLICATE_NAME` ignoring case and spaces, reorder, delete), start from routine (pending rows with targets, snapshot unaffected by later edit or delete), skip/unskip, undo done, extra sets, planned finish (`NEEDS_CONFIRMATION` with pending count, pending → skipped, planned vs completed in summary) in tests/repository/routine.test.ts (FR-019, FR-021, FR-022, FR-023, FR-024)
+- [X] T044 [P] [US2] Write tests for planned-row prefill (target first, load from the latest completed working set when the target has none) in tests/domain/prefill.test.ts (FR-006, clarification 1)
+- [X] T045 [P] [US2] Write repository tests for routines (save, `DUPLICATE_NAME` ignoring case and spaces, reorder, delete), start from routine (pending rows with targets, snapshot unaffected by later edit or delete), skip/unskip, undo done, extra sets, planned finish (`NEEDS_CONFIRMATION` with pending count, pending → skipped, planned vs completed in summary) in tests/repository/routine.test.ts (FR-019, FR-021, FR-022, FR-023, FR-024)
 
 ### Implementation for User Story 2
 
-- [ ] T046 [P] [US2] Implement planned-row prefill in src/domain/prefill.ts (FR-006)
-- [ ] T047 [US2] Implement `saveRoutine`, `deleteRoutine`, `listRoutines`, `getRoutine` validating `data-model.md` routine.name, routine_item.set_count, routine_item.target_reps, routine_item.target_seconds, routine_item.target_load_tenths, routine_item.target_rir_min, routine_item.target_rir_max, routine_item.rest_mode in src/data/repository.ts
-- [ ] T048 [US2] Implement `startFromRoutine` (snapshot to entries and pending rows with `data-model.md` set_row.target_reps, set_row.target_seconds, set_row.target_load_tenths, set_row.target_unit, set_row.target_rir_min, set_row.target_rir_max, workout.routine_id, workout.routine_name, entry.planned), `skipSet`, `unskipSet`, `undoSet`, extra sets on planned workouts and planned finish rules in src/data/repository.ts (FR-021, FR-023, FR-024)
-- [ ] T049 [P] [US2] Replace the placeholder Routines tab with the routine list (list with exercise summary, New routine, delete with named confirmation) in src/app/(tabs)/routines/index.tsx (FR-019)
-- [ ] T050 [US2] Build the routine editor (name, add exercise via picker, reorder, set count, rep or time target by logging type, optional load and unit, RIR range, rest default/custom/off; inline errors) in src/app/routine/[id].tsx (FR-019, FR-020)
-- [ ] T051 [US2] Extend SetRow with the target caption, Skip/Unskip and Undo for done rows in src/ui/SetRow.tsx (FR-022)
-- [ ] T052 [US2] Add routine start buttons to the Train tab and the planned-finish confirmation ("N planned sets will be saved as skipped") to the workout screen in src/app/(tabs)/train/index.tsx and src/app/workout/index.tsx (FR-024)
-- [ ] T053 [US2] Run quickstart scenario 5 on the simulator; save screenshots in docs/part3/evidence/p1/
+- [X] T046 [P] [US2] Implement planned-row prefill in src/domain/prefill.ts (FR-006)
+- [X] T047 [US2] Implement `saveRoutine`, `deleteRoutine`, `listRoutines`, `getRoutine` validating `data-model.md` routine.name, routine_item.set_count, routine_item.target_reps, routine_item.target_seconds, routine_item.target_load_tenths, routine_item.target_rir_min, routine_item.target_rir_max, routine_item.rest_mode in src/data/repository.ts
+- [X] T048 [US2] Implement `startFromRoutine` (snapshot to entries and pending rows with `data-model.md` set_row.target_reps, set_row.target_seconds, set_row.target_load_tenths, set_row.target_unit, set_row.target_rir_min, set_row.target_rir_max, workout.routine_id, workout.routine_name, entry.planned), `skipSet`, `unskipSet`, `undoSet`, extra sets on planned workouts and planned finish rules in src/data/repository.ts (FR-021, FR-023, FR-024)
+- [X] T049 [P] [US2] Replace the placeholder Routines tab with the routine list (list with exercise summary, New routine, delete with named confirmation) in src/app/(tabs)/routines/index.tsx (FR-019)
+- [X] T050 [US2] Build the routine editor (name, add exercise via picker, reorder, set count, rep or time target by logging type, optional load and unit, RIR range, rest default/custom/off; inline errors) in src/app/routine/[id].tsx (FR-019, FR-020)
+- [X] T051 [US2] Extend SetRow with the target caption, Skip/Unskip and Undo for done rows in src/ui/SetRow.tsx (FR-022)
+- [X] T052 [US2] Add routine start buttons to the Train tab and the planned-finish confirmation ("N planned sets will be saved as skipped") to the workout screen in src/app/(tabs)/train/index.tsx and src/app/workout/index.tsx (FR-024)
+- [X] T053 [US2] Run quickstart scenario 5 on the simulator; save screenshots in docs/part3/evidence/p1/
 
 **Checkpoint**: User Stories 1 and 2 both work independently
 

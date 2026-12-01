@@ -48,3 +48,25 @@ Found and fixed during the check: the large title (above); dark status-bar text 
 screens (now forced light); the second row of a grouped list was indented because the separator
 inset shifted the row (separator drawn as its own line); search auto-capitalized the first letter
 (off).
+
+## User Story 2 checkpoint (2026-12-01)
+
+Quickstart scenario 5 on the simulator, plus the automated suite.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| `npm test` | 71/71 pass (10 files): routine validation, duplicate names ignoring case and spaces, edit/reorder, delete with tombstone, snapshot unaffected by later edit or delete, skip/unskip/undo, extra sets, planned finish confirmation | — |
+| Create "Upper A": Bench 4 × 12 @ 60 kg, RIR 1–3, default rest (FR-019, FR-020) | Pass | [us2-01-routine-editor.png](us2-01-routine-editor.png), [us2-02-routines-list.png](us2-02-routines-list.png) |
+| Start it from Train (FR-026) | Pass | [us2-03-train-start-routine.png](us2-03-train-start-routine.png) |
+| Four pending rows with "Target 60 kg × 12 · RIR 1–3", prefilled from the target; all four visible (UI-04) | Pass | [us2-04-planned-rows-targets.png](us2-04-planned-rows-targets.png) |
+| Record 11 reps, RIR 2: done row keeps "Target … × 12"; skip row 4 shows Skipped + Restore (TR-02, FR-022) | Pass | [us2-05-done-vs-target-and-skipped.png](us2-05-done-vs-target-and-skipped.png) |
+| Finish: "2 planned sets will be saved as skipped" (FR-024) | Pass | [us2-06-finish-confirmation.png](us2-06-finish-confirmation.png) |
+| Summary "1 of 4 planned", 660 kg | Pass | [us2-07-summary-planned.png](us2-07-summary-planned.png) |
+| Discard confirmation names the set count and says it cannot be undone (FR-015) | Pass | — |
+
+Not exercised in the simulator (covered by repository tests): undo of a done row, deleting a
+routine, extra sets on a planned entry, time targets.
+
+Found and fixed during the check: a recorded planned row no longer showed its target, so the
+spec's "the target still reads 12" was not visible. The target now stays under the recorded
+values.

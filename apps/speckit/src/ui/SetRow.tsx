@@ -42,6 +42,10 @@ export function SetRow({
   equivalent,
   onRecord,
   onDelete,
+  target,
+  onSkip,
+  onUnskip,
+  onUndo,
 }: {
   number: number;
   loggingType: LoggingType;
@@ -54,6 +58,11 @@ export function SetRow({
   equivalent?: string | null;
   onRecord: (actuals: Actuals) => Promise<string | null>;
   onDelete?: () => void;
+  /** "Target 60 kg × 12 · RIR 1–3" for planned rows (TR-02). */
+  target?: string | null;
+  onSkip?: () => void;
+  onUnskip?: () => void;
+  onUndo?: () => void;
 }) {
   const scale = useTextScale();
   const [editing, setEditing] = useState(set === null);
@@ -85,28 +94,44 @@ export function SetRow({
     }
     setError(null);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
-    if (set) setEditing(false);
+    if (set?.state === 'done') setEditing(false);
   };
 
-  const openMenu = () => {
-    const actions = ['Edit', 'Delete set', 'Cancel'];
-    const handle = (i: number) => {
-      if (i === 0) {
-        setValues(valuesFrom({ loadTenths: set?.actualLoadTenths, reps: set?.actualReps, seconds: set?.actualSeconds, rir: set?.actualRir }));
-        setEditing(true);
-      }
-      if (i === 1) onDelete?.();
-    };
+  const showMenu = (title: string, options: { label: string; destructive?: boolean; run: () => void }[]) => {
+    const labels = [...options.map((o) => o.label), 'Cancel'];
+    const destructiveIndex = options.findIndex((o) => o.destructive);
+    const handle = (i: number) => options[i]?.run();
     if (Platform.OS === 'ios') {
-      ActionSheetIOS.showActionSheetWithOptions({ options: actions, destructiveButtonIndex: 1, cancelButtonIndex: 2, title: `Set ${number}` }, handle);
+      ActionSheetIOS.showActionSheetWithOptions(
+        { options: labels, destructiveButtonIndex: destructiveIndex >= 0 ? destructiveIndex : undefined, cancelButtonIndex: labels.length - 1, title },
+        handle,
+      );
     } else {
-      Alert.alert(`Set ${number}`, undefined, [
-        { text: 'Edit', onPress: () => handle(0) },
-        { text: 'Delete set', style: 'destructive', onPress: () => handle(1) },
-        { text: 'Cancel', style: 'cancel' },
+      Alert.alert(title, undefined, [
+        ...options.map((o, i) => ({ text: o.label, style: o.destructive ? ('destructive' as const) : ('default' as const), onPress: () => handle(i) })),
+        { text: 'Cancel', style: 'cancel' as const },
       ]);
     }
   };
+
+  const openMenu = () =>
+    showMenu(`Set ${number}`, [
+      {
+        label: 'Edit',
+        run: () => {
+          setValues(valuesFrom({ loadTenths: set?.actualLoadTenths, reps: set?.actualReps, seconds: set?.actualSeconds, rir: set?.actualRir }));
+          setEditing(true);
+        },
+      },
+      ...(onUndo ? [{ label: 'Mark as not done', run: onUndo }] : []),
+      ...(onDelete ? [{ label: 'Delete set', destructive: true, run: onDelete }] : []),
+    ]);
+
+  const openPendingMenu = () =>
+    showMenu(`Set ${number}`, [
+      ...(onSkip ? [{ label: 'Skip this set', run: onSkip }] : []),
+      ...(onDelete ? [{ label: 'Delete set', destructive: true, run: onDelete }] : []),
+    ]);
 
   const field = (key: keyof RowValues, label: string, placeholder: string, width: number, decimal = false) => (
     <NumberField
@@ -122,6 +147,27 @@ export function SetRow({
     />
   );
 
+  if (set?.state === 'skipped') {
+    return (
+      <Pressable
+        onPress={onUnskip}
+        accessibilityRole="button"
+        accessibilityLabel={`Set ${number} skipped. Restore it.`}
+        style={{ minHeight: MIN_TARGET, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.sm, borderRadius: radius.sm, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.separator }}
+      >
+        <AppText variant="secondary" color={colors.faint} tabular style={{ width: 22 }}>
+          {number}
+        </AppText>
+        <AppText variant="secondary" color={colors.faint} style={{ flex: 1 }}>
+          Skipped{target ? ` · ${target}` : ''}
+        </AppText>
+        <AppText variant="secondary" color={colors.accent}>
+          Restore
+        </AppText>
+      </Pressable>
+    );
+  }
+
   if (done && set) {
     const summary =
       loggingType === 'weight_reps'
@@ -133,7 +179,7 @@ export function SetRow({
       <Pressable
         onPress={openMenu}
         accessibilityRole="button"
-        accessibilityLabel={`Set ${number}, ${summary}${set.actualRir != null ? `, RIR ${set.actualRir}` : ''}, recorded. Opens edit and delete.`}
+        accessibilityLabel={`Set ${number}, ${summary}${set.actualRir != null ? `, RIR ${set.actualRir}` : ''}, recorded${target ? `, ${target}` : ''}. Opens edit and delete.`}
         style={{
           minHeight: MIN_TARGET,
           flexDirection: 'row',
@@ -161,6 +207,12 @@ export function SetRow({
               RIR {set.actualRir}
             </AppText>
           ) : null}
+          {target ? (
+            // The plan stays visible next to what was done (TR-02).
+            <AppText variant="caption" color={colors.faint} style={{ width: '100%' }}>
+              {target}
+            </AppText>
+          ) : null}
         </View>
         <AppText color={colors.success} weight="700">
           ✓
@@ -171,10 +223,23 @@ export function SetRow({
 
   return (
     <View style={{ gap: 4 }}>
-      <View style={{ minHeight: MIN_TARGET, flexDirection: 'row', flexWrap: wide ? 'wrap' : 'nowrap', alignItems: 'center', gap: space.sm, paddingHorizontal: space.sm }}>
-        <AppText variant="secondary" color={colors.muted} tabular style={{ width: 22 }}>
-          {number}
+      {target ? (
+        <AppText variant="caption" color={colors.accent} style={{ marginLeft: 30 }} accessibilityLabel={`Set ${number} ${target}`}>
+          {target}
         </AppText>
+      ) : null}
+      <View style={{ minHeight: MIN_TARGET, flexDirection: 'row', flexWrap: wide ? 'wrap' : 'nowrap', alignItems: 'center', gap: space.sm, paddingHorizontal: space.sm }}>
+        {set?.state === 'pending' ? (
+          <Pressable onPress={openPendingMenu} accessibilityRole="button" accessibilityLabel={`Set ${number} options: skip or delete`} hitSlop={8} style={{ width: 22 }}>
+            <AppText variant="secondary" color={colors.accent} tabular>
+              {number}
+            </AppText>
+          </Pressable>
+        ) : (
+          <AppText variant="secondary" color={colors.muted} tabular style={{ width: 22 }}>
+            {number}
+          </AppText>
+        )}
         {loggingType === 'weight_reps' ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             {field('load', `weight in ${unit}`, '0', 64, true)}
@@ -208,7 +273,7 @@ export function SetRow({
           onPress={submit}
           disabled={busy}
           accessibilityRole="button"
-          accessibilityLabel={set ? `Save set ${number}` : `Record set ${number}`}
+          accessibilityLabel={set && set.state === 'done' ? `Save set ${number}` : `Record set ${number}`}
           hitSlop={6}
           style={({ pressed }) => ({
             width: MIN_TARGET,

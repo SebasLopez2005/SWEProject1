@@ -80,8 +80,10 @@ the repository in one transaction together with an `outbox` row.
 | actual_rir | integer | Optional, 0–5. |
 | completed_at | integer | Epoch ms when marked done. |
 
-A `pending` or `skipped` row has no actual values stored as recorded; editable draft values live
-in the screen until the row is recorded.
+A `pending` or `skipped` row has no recorded actual values; editable draft values live in the
+screen until the row is recorded. Exception (changed during T048): undoing a `done` row keeps its
+last actual values in the row as the draft, so scenario 6 of User Story 2 ("values still
+editable") holds after a restart. Only `done` rows count toward totals, history and prefill.
 
 ### routine and routine_item
 
