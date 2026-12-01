@@ -25,6 +25,8 @@ import {
 } from './workouts';
 
 import { loadRoutines, routinePayload, type RoutineItemInput, type RoutineView } from './routines';
+import { earliestFinishedDate, loadProgressWorkouts } from './progress';
+import type { PWorkout } from '../domain/progress';
 import { exerciseHistory, listHistory, type ExerciseSession, type HistoryCursor, type HistoryFilters, type HistoryRow } from './history';
 
 export type { EntryView, SetView, WorkoutView } from './workouts';
@@ -766,6 +768,15 @@ export class Repository {
   }
 
   /** FR-308. */
+  /** T301: finished workouts with done working sets in [from, to] for P4 (data-model.md). */
+  progressWorkouts(from: string | null, to: string): Promise<PWorkout[]> {
+    return loadProgressWorkouts(this.db, this.ownerId, from, to);
+  }
+
+  earliestFinishedDate(): Promise<string | null> {
+    return earliestFinishedDate(this.db, this.ownerId);
+  }
+
   exerciseHistory(exerciseId: string): Promise<ExerciseSession[]> {
     return exerciseHistory(this.db, this.ownerId, exerciseId);
   }
