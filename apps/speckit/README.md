@@ -82,7 +82,10 @@ LANG=en_US.UTF-8 npx expo run:ios --device "iPhone 17 Pro" --configuration Relea
 Sync is optional. Without configuration, the app works fully on the phone, and Settings →
 Account says cloud sync isn't set up. There are three ways to give it a backend:
 
-1. **A Supabase project, created by the owner.**
+1. **The hosted project.** The team's project is `repwise-claude` (`chazdxtlttcotisfoopd`),
+   reused from Part 2. Its old tables are archived in the `repwise_archive` schema. Put its URL
+   and publishable key in `.env`. Check it with `LIVE_SUPABASE=1 npx vitest run tests/cloud/live.test.ts`.
+   For a new project instead:
    - Apply the three files in `supabase/migrations/` in order (P2 sync, P3 exercise type,
      P5 goal and bodyweight types), with `npx supabase db push` or the SQL editor.
    - Copy `.env.example` to `.env` and fill in `EXPO_PUBLIC_SUPABASE_URL` and

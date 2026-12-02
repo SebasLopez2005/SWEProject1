@@ -71,3 +71,33 @@ The first "Keep this phone's" attempt failed with `UNIQUE constraint failed: ent
 - **SC-206 timing on a device.** On the simulator, "Waiting to upload" appeared immediately and
   "Uploaded" appeared within about 2 s of reconnecting (debounce plus sync). Not measured
   precisely.
+
+## Hosted Supabase project (December 2, 2026)
+
+At the owner's request, the Part 2 project **repwise-claude** (`chazdxtlttcotisfoopd`, us-east-2,
+Free plan) is reused for Part 3. That app is no longer needed.
+
+1. **Restored** from paused. On the Free plan this costs nothing.
+2. **Archived, not deleted.** Every Part 2 table and function moved from `public` into a
+   `repwise_archive` schema (migration `archive_part2_repwise_schema`). The archive is not exposed
+   to the API, and the project had 0 auth users.
+3. **Applied** the three migrations from `supabase/migrations`, unchanged: `p2_sync`,
+   `p3_exercise`, `p5_types`.
+4. **Security advisor** reports two intended findings:
+   - `sync_aggregate_type` denies all access by default.
+   - `apply_mutation` is the single checked write path, run as `SECURITY DEFINER`.
+5. **Live test** passes: `LIVE_SUPABASE=1 npx vitest run tests/cloud/live.test.ts`. It uses the
+   same supabase-js calls as `SupabaseGateway` and checks:
+   - sign-up (auto-confirm is on);
+   - applied, then duplicate, then a revision conflict;
+   - an unknown type rejected;
+   - the caller's feed;
+   - another user seeing nothing;
+   - direct inserts refused;
+   - anonymous RPC refused.
+
+   It created two test accounts on the reserved `example.test` domain.
+6. **Release build** made with the project URL and publishable key in the git-ignored `.env`.
+   Profile → Back up and sync now offers account creation against the real project
+   (`13-release-live-account-screen.png`). Signing up inside the app is left to the owner, because
+   it creates a real account on the hosted project.
