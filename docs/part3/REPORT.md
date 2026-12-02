@@ -17,8 +17,8 @@ analyzed and built, one SpecKit cycle per slice:
   ([P5 evidence](evidence/p5/README.md)).
 - **Open items (§8):**
   - T078 needs a tester who has never used the app.
-  - The live Supabase project needs the owner to create or restore it (cost and an external
-    change).
+  - The live Supabase project is connected and tested from Node. Signing up inside the app is
+    left to the owner.
   - TR-05 mobility and the TR-13 Live Activity are documented deviations.
 
 Every step has its own pull request ([§7](#7-links)), and every prompt is recorded word for word
@@ -61,7 +61,7 @@ Feature slices follow constitution Principle VII (P1 → P5).
 | Slice | Spec | Prompt | Requirements | State |
 | --- | --- | --- | --- | --- |
 | P1 Offline workout recording | [`specs/001-offline-workout-recording/spec.md`](../../apps/speckit/specs/001-offline-workout-recording/spec.md) | [03](prompts/03-spec-p1-workout-recording.md) | FW-01–08, FW-10, FW-11, FW-25–31, TR-01–03, BL-06 | Clarified, planned, tasked, analyzed, implemented (77/78 tasks) |
-| P2 Accounts and sync | [`specs/002-account-sync/spec.md`](../../apps/speckit/specs/002-account-sync/spec.md) | [16](prompts/16-spec-p2-account-sync.md) | FW-09, sign-in from `SCOPE.md`, CONTRACTS sync 1–8 | Implemented (32/32); live Supabase pending the owner (§8) |
+| P2 Accounts and sync | [`specs/002-account-sync/spec.md`](../../apps/speckit/specs/002-account-sync/spec.md) | [16](prompts/16-spec-p2-account-sync.md) | FW-09, sign-in from `SCOPE.md`, CONTRACTS sync 1–8 | Implemented (32/32); hosted Supabase connected and live-tested (§8) |
 | P3 History, corrections, exercise library | [`specs/003-history-library/spec.md`](../../apps/speckit/specs/003-history-library/spec.md) | [20](prompts/20-spec-p3-history-library.md) | FW-12–19, TR-06, TR-06A, TR-07A | Implemented (25/25) |
 | P4 Progress, muscle map, reports | [`specs/004-progress/spec.md`](../../apps/speckit/specs/004-progress/spec.md) | [22](prompts/22-spec-p4-progress.md) | FW-20–24, TR-07, TR-07A, TR-08 | Implemented (16/16) |
 | P5 Goals, export, bodyweight, reminders, warm-ups | [`specs/005-goals-export/spec.md`](../../apps/speckit/specs/005-goals-export/spec.md) | [24](prompts/24-spec-p5.md) | TR-04, TR-09–TR-13 | Implemented (21/21); TR-05 and the Live Activity deferred (§8) |
@@ -392,11 +392,10 @@ whenever implementation proved it wrong. Every artifact lives in
 
 ### 8.3 Open gaps (not hidden)
 
-- **Live Supabase.** The cloud SQL is tested in Postgres (PGlite), and the app syncs end to end
-  against the development test server. No Supabase project was created or restored: that costs
-  money and changes the owner's cloud account, so it needs the owner. To connect one, apply the
-  three migrations in `apps/speckit/supabase/migrations` and put the URL and publishable key in
-  `.env` (see the README).
+- **Live Supabase: connected.** The Part 2 project `repwise-claude` was restored. Its old schema
+  was archived, not deleted, and the three migrations were applied. A live test passes against
+  it ([P2 evidence](evidence/p2/README.md#hosted-supabase-project-december-2-2026)). Still to do:
+  the owner signs up inside the app and runs a sync on the simulator.
 - **TR-05 mobility block and the TR-13 Live Activity.** Both are deferred, and written as
   deviations in the P5 spec as Principle I requires. The rest-end notification half of TR-13 is
   built.
