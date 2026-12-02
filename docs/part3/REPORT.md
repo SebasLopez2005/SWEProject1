@@ -359,6 +359,7 @@ whenever implementation proved it wrong. Every artifact lives in
 | [#77](https://github.com/SebasLopez2005/SWEProject1/pull/77) | Implement P4 (T301–T316) |
 | [#78](https://github.com/SebasLopez2005/SWEProject1/pull/78) | Spec, clarify, plan, tasks, analyze 005 (P5 goals, export, bodyweight, reminders) |
 | [#79](https://github.com/SebasLopez2005/SWEProject1/pull/79) | Implement P5 (T401–T421) and final report update |
+| [#80](https://github.com/SebasLopez2005/SWEProject1/pull/80) | Connect the hosted Supabase project and live-test it |
 
 ## 8. Gaps and how the artifacts were adjusted
 
