@@ -390,6 +390,7 @@ whenever implementation proved it wrong. Every artifact lives in
 | P3 simulator | Finished-workout delete promised an undo; body-figure toggle missing | Fixed in the same PR, recorded in evidence |
 | P4 analyze | The warm-up exclusion had no mechanism | Query filters `phase = 'working'` |
 | P5 implement | Custom exercises not re-owned at sign-in (P3); "keep this phone's" sent the wrong payload type | `claimDeviceData` and one `snapshotPayload` builder, with tests |
+| Final review | The P4 spec commit (PR #76) saved SpecKit's unfilled template, though plan, research, tasks and analyze all cite FR-401–FR-412 | `specs/004-progress/spec.md` restored from those artifacts and prompt 22, with a record note; no requirement changed |
 
 ### 8.3 Open gaps (not hidden)
 
