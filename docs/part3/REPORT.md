@@ -405,3 +405,10 @@ whenever implementation proved it wrong. Every artifact lives in
   - No airplane-mode run on a physical iPhone.
   - No VoiceOver pass. The labels are in code but have not been read on a device.
   - Release-build timing has not been measured.
+
+## 9. Extra credit: quality review and ethical considerations
+
+Our peer consulting work on the other three class projects (Restaurant App, Pharmacy App and
+Finance App) is in [`EXTRA_CREDIT.md`](EXTRA_CREDIT.md). For each project it has a quality review
+(prompts 3 and 4) and an analysis of ethical considerations and societal implications (prompts 1
+and 2), with action items for the owning team.
