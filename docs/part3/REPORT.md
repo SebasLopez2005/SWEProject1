@@ -17,8 +17,8 @@ analyzed and built, one SpecKit cycle per slice:
   ([P5 evidence](evidence/p5/README.md)).
 - **Open items (§8):**
   - T078 needs a tester who has never used the app.
-  - The live Supabase project is connected and tested from Node. Signing up inside the app is
-    left to the owner.
+  - The live Supabase project is connected, tested from Node, and a sign-up inside the app
+    uploaded all 30 workouts on the simulator.
   - TR-05 mobility and the TR-13 Live Activity are documented deviations.
 
 Every step has its own pull request ([§7](#7-links)), and every prompt is recorded word for word
@@ -395,8 +395,8 @@ whenever implementation proved it wrong. Every artifact lives in
 
 - **Live Supabase: connected.** The Part 2 project `repwise-claude` was restored. Its old schema
   was archived, not deleted, and the three migrations were applied. A live test passes against
-  it ([P2 evidence](evidence/p2/README.md#hosted-supabase-project-december-2-2026)). Still to do:
-  the owner signs up inside the app and runs a sync on the simulator.
+  it ([P2 evidence](evidence/p2/README.md#hosted-supabase-project-december-2-2026)). A sign-up
+  inside the Release build on the simulator then uploaded everything on the phone.
 - **TR-05 mobility block and the TR-13 Live Activity.** Both are deferred, and written as
   deviations in the P5 spec as Principle I requires. The rest-end notification half of TR-13 is
   built.

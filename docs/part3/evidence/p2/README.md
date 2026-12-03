@@ -99,5 +99,9 @@ Free plan) is reused for Part 3. That app is no longer needed.
    It created two test accounts on the reserved `example.test` domain.
 6. **Release build** made with the project URL and publishable key in the git-ignored `.env`.
    Profile → Back up and sync now offers account creation against the real project
-   (`13-release-live-account-screen.png`). Signing up inside the app is left to the owner, because
-   it creates a real account on the hosted project.
+   (`13-release-live-account-screen.png`).
+7. **In-app sign-up and sync.** The owner created the account `sim-demo@example.test` in the
+   Release build on the simulator. The app reported "Everything is uploaded"
+   (`14-release-live-signup-uploaded.png`), and the outbox on the phone was empty. In the hosted
+   database that account owns 30 workout, 1 settings, 1 exercise, 1 goal and 2 bodyweight records,
+   matching the 30 workouts on the phone.
