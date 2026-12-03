@@ -16,7 +16,7 @@ browser to 125 % so diffs are readable.
 > from scratch with GitHub SpecKit 1.4.5, using Claude Code as the coding agent. The inputs were
 > our deliverable 1 and 2 design: 31 user stories, the training requirements, the contracts
 > document and the Mermaid diagrams. Every SpecKit step is its own pull request, PR 55 through
-> PR 70, so each diff shows what we changed on top of SpecKit's defaults. Every prompt is saved
+> PR 82, so each diff shows what we changed on top of SpecKit's defaults. Every prompt is saved
 > word for word in docs/part3/prompts."
 
 ## 0:40–1:20 · Baseline (D)
@@ -104,16 +104,26 @@ browser to 125 % so diffs are readable.
 
 ## 8:10–9:40 · Repeating the cycle for P2–P5, and implementation (S)
 
-- PR list in REPORT §7, #72 to #79: one spec PR and one implement PR per slice.
-- Each spec PR is a template commit followed by our edits, so the diff shows exactly what we
-  changed in SpecKit's output.
-- Clarify answers. For example, P5 settled where warm-ups and mobility go and deferred the Live
-  Activity in the spec rather than silently.
-- Analyze tables at the end of the P4 and P5 `tasks.md`.
-- Implement PRs: tests first, then simulator evidence in `docs/part3/evidence/pN`.
+**Show:** REPORT §7 PR table (#72 to #82), then the `specs/` folder with its five feature
+folders, then PR #78's commit list, then the end of `specs/005-goals-export/tasks.md` (analyze
+table), then `docs/part3/evidence/p2/14-release-live-signup-uploaded.png`.
 
-> "Each time verification found a defect, we fixed it in the same PR and wrote it into an
-> artifact: research R23, migration v5, the P5 claim fix. That's Principle VI, verified before
-> claimed."
+> "After P1 we ran the same cycle four more times. Each slice has one spec PR, covering specify,
+> clarify, plan, tasks and analyze, and one implement PR. That's P2 accounts and sync, P3 history
+> and the exercise library, P4 progress and the muscle map, and P5 goals, export, bodyweight,
+> reminders and warm-ups."
 
-> "So far: 171 of 172 tasks and 206 tests. What's not done is listed in §8, not hidden."
+> "In every spec PR the first commit is SpecKit's raw output and the next commits are our edits,
+> so the diff shows exactly what we changed. Clarify kept making real decisions. In P5 it settled
+> where warm-ups and mobility go, and it deferred the Live Activity in the spec instead of quietly
+> dropping it. The analyze table for each slice is at the end of its tasks file."
+
+> "Every implement PR started with failing tests and ended with simulator screenshots in
+> docs/part3/evidence. When verification found a defect, we fixed it in the same PR and recorded
+> it in an artifact: research R23, migration v5, the P5 claim fix. That's Principle VI, verified
+> before claimed. PRs 80 to 82 connected our hosted Supabase project. A live test passes against
+> it, and signing up inside the app uploaded all 30 workouts on the phone."
+
+> "In total, 171 of 172 tasks are done and 206 tests pass. What isn't done, like the first-time
+> tester and the VoiceOver pass, is listed in section 8 of the report, not hidden. Thanks for
+> watching."
