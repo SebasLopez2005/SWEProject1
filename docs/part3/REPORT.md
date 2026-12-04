@@ -496,10 +496,9 @@ whenever implementation proved it wrong. Every artifact lives in
 
 - **Repository:** https://github.com/SebasLopez2005/SWEProject1. The SpecKit app is in
   [`apps/speckit`](../../apps/speckit); its README covers setup and running.
-- **Walkthrough video (≤ 10 min):** link to be added after recording. Script:
-  [`videos/walkthrough-script.md`](videos/walkthrough-script.md).
-- **Demo video (≤ 10 min):** link to be added after recording. Script:
-  [`videos/demo-script.md`](videos/demo-script.md).
+- **Walkthrough video (≤ 10 min):** link to be added after upload. Slides presented in it:
+  [`videos/walkthrough-slides.pdf`](videos/walkthrough-slides.pdf).
+- **Demo video (≤ 10 min):** link to be added after upload.
 - **Evidence:** [P1](evidence/p1/README.md), [P2](evidence/p2/README.md), [P3](evidence/p3/README.md), [P4](evidence/p4/README.md), [P5](evidence/p5/README.md).
 
 **Pull requests, one per SpecKit step, stacked in order:**
@@ -532,6 +531,17 @@ whenever implementation proved it wrong. Every artifact lives in
 | [#78](https://github.com/SebasLopez2005/SWEProject1/pull/78) | Spec, clarify, plan, tasks, analyze 005 (P5 goals, export, bodyweight, reminders) |
 | [#79](https://github.com/SebasLopez2005/SWEProject1/pull/79) | Implement P5 (T401–T421) and final report update |
 | [#80](https://github.com/SebasLopez2005/SWEProject1/pull/80) | Connect the hosted Supabase project and live-test it |
+| [#81](https://github.com/SebasLopez2005/SWEProject1/pull/81) | Report: list PR #80 |
+| [#82](https://github.com/SebasLopez2005/SWEProject1/pull/82) | In-app sign-up against the hosted Supabase project |
+| [#83](https://github.com/SebasLopez2005/SWEProject1/pull/83) | Walkthrough video script |
+| [#84](https://github.com/SebasLopez2005/SWEProject1/pull/84) | Extra credit: peer quality review and ethical considerations (Diego) |
+| [#85](https://github.com/SebasLopez2005/SWEProject1/pull/85) | Restore the P4 spec, committed as the blank template |
+| [#86](https://github.com/SebasLopez2005/SWEProject1/pull/86) | Full P2–P5 spec prompts and plan explanations in the report |
+| [#87](https://github.com/SebasLopez2005/SWEProject1/pull/87) | EAS setup for a TestFlight build |
+| [#88](https://github.com/SebasLopez2005/SWEProject1/pull/88) | Walkthrough script for the 28-slide deck |
+| [#89](https://github.com/SebasLopez2005/SWEProject1/pull/89) | Word-for-word walkthrough script |
+| [#90](https://github.com/SebasLopez2005/SWEProject1/pull/90) | Word-for-word demo script |
+| [#91](https://github.com/SebasLopez2005/SWEProject1/pull/91) | Walkthrough slides added; video scripts removed |
 
 ## 8. Gaps and how the artifacts were adjusted
 
