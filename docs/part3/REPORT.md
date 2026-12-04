@@ -132,6 +132,120 @@ default rest 120 s; RIR 0–5) and overrode one: device-only data moves into the
 that signs in, without asking. That override adds a storage requirement to P1 (FR-013) so P2
 can reassign ownership once.
 
+### 3.1 Full prompts and added context for P2–P5
+
+Each prompt below is the exact feature description given to `/speckit-specify`. The prompt
+records linked in each heading also hold the clarify questions and answers.
+
+**P2, accounts and sync** ([prompt 16](prompts/16-spec-p2-account-sync.md)):
+
+```text
+P2 slice from the constitution: a lifter signs in with email and password, everything recorded
+on the phone (including what was recorded before signing in) uploads automatically when there is
+a connection, and nothing is lost when uploads fail, credentials expire or two phones disagree.
+
+Cover and cite: FW-09 (log offline, upload later; show waiting vs uploaded; automatic upload);
+SCOPE.md sign-in clarification (email/password, first sign-in needs a connection, a known account
+opens offline); P1 clarification 2 (device data moves into the first account); CONTRACTS.md
+"Local transaction and sync protocol" steps 1-8 (ordered outbox, one in-flight op per aggregate,
+receipts and idempotency, change feed with cursor and tombstones, conflicts keep both versions
+with no last-write-wins, failure classes, safe sign-out) and "Storage and authorization"
+(default deny, RLS reads, writes only through an owner-checked RPC, no secret keys in the app).
+Use the six save states from Constitution II.
+
+Queue roots that exist after P1: workouts, routines, settings. Later slices add custom
+exercises, goals, bodyweight and reminders to the same mechanism. Background sync while the OS
+has suspended the app is out of scope.
+
+No cloud project may be created or restored without the owner, so the slice must also work and
+be testable without one: say "not configured" in the app, and provide a development-only test
+server that a release build cannot reach.
+```
+
+Context added, and why:
+
+- **CONTRACTS.md sync steps 1–8, cited by number.** The sync protocol was already designed in
+  deliverable 2; citing it stops the spec from inventing a different one.
+- **P1 clarification 2.** P1 promised that device data moves into the first account, so P2 has
+  to deliver it.
+- **The six save states from Constitution II.** Naming them makes the status requirement
+  testable.
+- **"Works without a cloud project."** No hosted project could be created without the owner, so
+  the spec had to say how the slice is used and tested without one (a gated development server).
+
+**P3, history, corrections and exercise library** ([prompt 20](prompts/20-spec-p3-history-library.md)):
+
+```text
+P3 slice from the constitution: a lifter browses and corrects their history, follows one lift
+across sessions, adds their own exercises, and learns how to perform any exercise.
+Cover and cite FW-12 to FW-19 (custom exercise create/rename/archive, history list, detail,
+exercise history, edit and delete finished workouts, filters), TR-06 (catalog search by name,
+equipment and muscle; custom exercises with optional muscles) and TR-06A (How to perform: photo
+demo from the pinned catalog revision, numbered steps, primary and secondary muscles on a
+realistic male/female body figure per TR-07A, reachable from library, picker and workout).
+Keep CONTRACTS.md rules: (workoutDate, id) pagination; a finished workout cannot lose its last
+qualifying set (offer delete instead); a used exercise's type is locked; custom names unique
+against shared and own names ignoring case and spaces (A-EX-2). Custom exercises sync through P2
+as a new record type uploaded before records that use them. Graphs are P4.
+```
+
+Context added, and why:
+
+- **TR-07A in a P3 prompt.** TR-06A shows muscles "on the same body figure" as the P4 muscle map,
+  so the figure had to be built here.
+- **The CONTRACTS.md rules quoted.** Paging, the last-set rule, locked exercise types and unique
+  custom names are invariants; quoting them keeps corrections from weakening P1 and P2.
+- **"Sync through P2 as a new record type."** Research R15 designed the cloud table for this, so
+  P3 needed only a one-line cloud migration.
+
+**P4, progress, muscle map and monthly report** ([prompt 22](prompts/22-spec-p4-progress.md)):
+
+```text
+P4 slice from the constitution: a lifter sees whether they are progressing. Cover and cite FW-20
+to FW-24 (per-exercise graph with volume, reps-only and timed variants; period selector 4 weeks,
+12 weeks, 1 year, all time; weekly volume with Monday weeks and zero-filled gaps; point
+selection opens the workout), TR-07 (estimated training-volume muscle map, front and back,
+legend, exact totals, accessible list, tap a region for contributions; scoring: primary 1.0,
+secondary 0.5 per completed working set, bands 0, <3, <6, <10, 10+), TR-07A (male/female
+figure from settings) and TR-08 (monthly report: sessions, working sets, volume, milestones,
+comparison with the previous month on equal elapsed days). Keep CONTRACTS presentation rules:
+every chart has a text summary and an accessible table; fewer than two points explains why.
+Derive everything from the same local records as history so corrections and sync update it.
+```
+
+Context added, and why:
+
+- **The scoring rule and bands written into the prompt.** They are the design's proposal; giving
+  them verbatim stops the spec from inventing a different, unexplainable score.
+- **CONTRACTS presentation rules.** Every chart needs a text summary and a table for
+  accessibility (Constitution V).
+- **"Derive everything from the same local records as history."** Corrections and sync then
+  update the graphs with no cache to invalidate.
+
+**P5, goals, export, bodyweight, reminders and warm-ups** ([prompt 24](prompts/24-spec-p5.md)):
+
+```text
+P5 slice from the constitution: goals, export, bodyweight, reminders and the Lock Screen rest
+countdown. Cover and cite TR-09 (lift goal with target load and unit, minimum reps, optional
+deadline; best qualifying set, progress and link; the 225 lb × 5 example), TR-10 (Export my data
+in Profile, last 30 days default, custom and all time, sets / monthly reports / optional
+bodyweight, system share sheet, offline, original units and targets separate from actuals),
+TR-11 (optional bodyweight with both units, edit, delete, trend, optional target), TR-12 (opt-in
+reminders with days, time, master switch, rotating original messages, tap opens Train, finishing
+a workout cancels that day's reminder) and TR-13 (Live Activity and rest-end notification).
+TR-04 and TR-05 (warm-ups and mobility) are in scope but no slice owns them; decide where they go.
+Follow CONTRACTS sync step 3 for which records sync.
+```
+
+Context added, and why:
+
+- **The TR-04/TR-05 question asked explicitly.** The constitution left warm-ups and mobility in
+  no slice; asking the spec to decide settled it inside the slice, without amending a principle.
+- **CONTRACTS sync step 3.** It decides which new records sync, so goals and bodyweight became
+  record types and device-only notification ids stayed on the phone.
+- **Every TR item's details.** For example the 225 lb × 5 goal example, so acceptance scenarios
+  could be checked against the design's own numbers.
+
 ## 4. Plans
 
 | Slice | Plan | Prompt | Constitution Check |
@@ -198,6 +312,64 @@ Fill the Constitution Check for all seven principles before and after design.
 - A root `index.tsx` redirect was added.
 
 Both changes went into `plan.md` in the PR that found them.
+
+### 4.1 Plans for P2–P5
+
+**P2 plan prompt** ([prompt 17](prompts/17-plan-p2.md)):
+
+```text
+/speckit-plan
+Plan P2 inside the existing apps/speckit Expo app. Backend: Supabase as selected in SCOPE.md
+(Auth email/password, Postgres, RLS, RPC); follow Expo's current Supabase guide for the client
+instead of assuming. Reuse the P1 outbox as the upload queue; do not change how recording works.
+The cloud function must implement CONTRACTS.md sync steps 4-8 (receipts, revisions, feed with
+cursor, tombstones, conflicts that keep both versions) and "Storage and authorization" (default
+deny, revoked writes, SECURITY DEFINER with fixed search_path, auth.uid() only).
+No cloud project can be created without the owner, so the SQL must be testable locally and the
+engine testable against more than one implementation of the gateway.
+Fill the Constitution Check for all seven principles before and after design.
+```
+
+- **Context added:** "follow Expo's current Supabase guide" (session storage on React Native
+  changes often; the guide gave `expo-sqlite/localStorage`, R14), "reuse the P1 outbox" (P1's
+  promise), the CONTRACTS server rules (so the RPC can't weaken them), and "testable locally"
+  (PGlite for the cloud SQL, R22).
+- **Key decisions:** one cloud table of record snapshots so later slices add types without
+  server changes (R15); a single owner-checked write function, `apply_mutation`, and a paged
+  feed, `pull_changes`, read through row-level security (R16, R17); coalescing the queue to the
+  newest snapshot per record (R19); failure classes with bounded retries (R21).
+- **Changed during implementation:** R23 was added when cascade deletes turned out never to run
+  inside device transactions.
+
+**P3 plan.** P3, P4 and P5 ran specify, clarify, plan, tasks and analyze in one session per
+slice; the plan step used the slice's spec and clarifications as its input, recorded in the
+same prompt file ([20](prompts/20-spec-p3-history-library.md)).
+
+- **Key decisions (R24–R30):** two new tabs, History and Library; corrections reuse the
+  active-workout components so finished and active workouts follow one set of rules; keyset
+  paging on the existing index; custom exercises in the shared exercise table; catalog photos
+  from the pinned revision; one source for history and "Last time".
+- **Constitution Check:** 7/7. Principle VII noted that the Part 2 Repwise app used the same
+  open-source body-figure package, which is a dependency, not copied code.
+
+**P4 plan** ([22](prompts/22-spec-p4-progress.md)).
+
+- **Key decisions (R31–R36):** read-only, with no new table, sync type or cloud migration; a
+  point is one workout, summed in the display unit from unrounded values (Constitution IV); our
+  own SVG charts instead of a chart library that would pull in Skia; the design's muscle scoring
+  unchanged; Monday weeks on date strings; the Settings tab renamed Profile.
+- **Changed by analyze:** the warm-up exclusion had no mechanism, so the query filters
+  `phase = 'working'`.
+
+**P5 plan** ([24](prompts/24-spec-p5.md)).
+
+- **Key decisions (R37–R44):** goals evaluated from the best qualifying working set; goals and
+  bodyweight as sync record types (one-line cloud migration); CSV export written to the cache
+  folder and shared through the iOS share sheet; one notification scheduler that owns every OS
+  request id; warm-ups as a `warmup` phase of `set_row`; the deferred items written down (R44).
+- **Complexity Tracking (the only entry in any plan):** SQLite cannot alter a CHECK constraint,
+  so migration v6 rebuilds `set_row`; a separate warm-up table would split every set query in
+  two.
 
 ## 5. Task samples
 
