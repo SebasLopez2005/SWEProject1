@@ -1,129 +1,191 @@
-# Walkthrough video script (target 9:00, limit 10:00)
+# Walkthrough video script (target 9:15, limit 10:00)
 
-**Purpose (assignment):** explain the main SpecKit artifacts and say when we stopped improving
-them and moved on to implementation.
-**Speakers:** Sebastian (S) and Diego (D). Swap freely, but keep each segment's timing.
-**Screen:** GitHub in a browser. Each segment opens the PR or file named under "Show". Zoom the
-browser to 125 % so diffs are readable.
+**Purpose (assignment):** explain the main SpecKit artifacts (constitution, specs, plans, tasks,
+research, data model) and say when we stopped improving them and moved on to implementation.
+
+**Slides:** the 28-slide walkthrough deck (`walkthrough-slides.pdf` in this folder, or the
+Claude Artifact). Each slide's footer names the file in the repository, so we mention the file
+instead of opening it.
+
+**Speakers:** Sebastian (S) and Diego (D) alternate by section. Times are cumulative targets at
+about 140 words a minute (about 1,300 spoken words in total). Lines in quotes are said aloud.
 
 ---
 
-## 0:00–0:40 · Intro (S)
+## Part 1 · What we built and where it lives (0:00–1:25)
 
-**Show:** the repository home page, then `apps/speckit` and `docs/part3`.
+### Slide 1 · Cover (S, 0:00–0:12)
 
-> "We're Sebastian Lopez and Diego Bonilla. For Project 3 we rebuilt our Fitness & Workout Log
-> from scratch with GitHub SpecKit 1.4.5, using Claude Code as the coding agent. The inputs were
-> our deliverable 1 and 2 design: 31 user stories, the training requirements, the contracts
-> document and the Mermaid diagrams. Every SpecKit step is its own pull request, PR 55 through
-> PR 82, so each diff shows what we changed on top of SpecKit's defaults. Every prompt is saved
-> word for word in docs/part3/prompts."
+> "Hi, we're Sebastian Lopez and Diego Bonilla. For Project 3 we rebuilt our Fitness and Workout
+> Log from scratch with GitHub SpecKit, using Claude Code as the agent. We'll walk through every
+> SpecKit artifact and explain when we stopped improving each one."
 
-## 0:40–1:20 · Baseline (D)
+### Slide 2 · What we built (S, 0:12–0:32)
 
-**Show:** PR #55, the file list.
+> "The result is an offline-first workout log for iPhone, built in five slices, P1 to P5. 171 of
+> 172 tasks are done, 206 tests pass, and every SpecKit step has its own pull request. It's Expo
+> and SQLite on the phone, Supabase in the cloud. The app is in apps/speckit, and the report is
+> docs/part3/REPORT.md."
 
-> "PR 55 is `specify init` with nothing changed: the default templates, scripts and the Claude
-> skills. We committed it untouched so every later PR shows only our edits. We picked Claude Code
-> because SpecKit supports it directly, we already used it in Part 2, and it can drive the iOS
-> simulator to check UI requirements."
+### Slide 3 · Where we started (D, 0:32–0:50)
 
-## 1:20–3:20 · Constitution: three versions, and why we stopped (S)
+> "SpecKit was fed our design from deliverables one and two: 31 user stories, the training
+> requirements, the CONTRACTS file and our diagrams, all in docs/part2/design. The one-shot
+> apps from Part 2 were not inputs; our constitution forbids copying them."
 
-**Show:** PR #56 diff, then PR #57 diff, then PR #63 diff.
+### Slide 4 · How SpecKit works (D, 0:50–1:10)
 
-> "Version 1.0.0 in PR 56 replaced every placeholder with six principles. The most important
-> one, and the only non-negotiable, is offline durability: a confirmed set is never lost."
+> "SpecKit has seven commands, each writing a file we can review: constitution, specify,
+> clarify, plan, tasks, analyze and implement. Our rule was one pull request per step. SpecKit
+> was installed unmodified in PR 55, so every later diff shows only our changes."
 
-> "Then we reviewed it against our own design documents, which is PR 57, version 1.1.0. The
-> review found eight problems. The biggest was a scope contradiction: our SCOPE file excluded
-> rest timers and bodyweight, but the training requirements include them. We added a precedence
-> order. We also overrode SpecKit's 'tests are optional' default, so every story starts with
-> failing tests. We added Principle VII: build from scratch, without copying the Part 2 apps,
-> in priority slices P1 to P5. We also made density measurable with the UI-04 check."
+### Slide 5 · Repository map (D, 1:10–1:25)
 
-> "PR 63 is a patch, version 1.1.1. The analyze step showed that Principle I asked every task to
-> cite a requirement, which setup tasks can't do. Now setup tasks cite the plan or the research
-> decision instead."
+> "Here's where everything lives: the constitution in .specify/memory, one folder per slice
+> under specs, every prompt word for word in docs/part3/prompts, and simulator screenshots in
+> docs/part3/evidence."
 
-> "Why we stopped there: by then every SpecKit step had exercised the constitution. The plan's
-> Constitution Check passed all seven principles before and after design, the test rule
-> produced the test tasks we wanted, and analyze had found the last wording problem. The one
-> open item, where warm-up and mobility belong, is a scope decision for the team, not a flaw in
-> a rule. So we moved on."
+## Part 2 · The constitution (1:25–3:00)
 
-## 3:20–4:50 · Spec and clarify (D)
+### Slide 6 · Section (S, 1:25–1:28)
 
-**Show:** `docs/part3/prompts/03-spec-p1-workout-recording.md` (the full prompt), then
-`spec.md` scrolled to the user stories, then PR #59.
+> "First, the constitution, in constitution.md."
 
-> "This is the full prompt for the P1 spec. We gave the requirement IDs with one-line meanings,
-> the validation limits from CONTRACTS.md, and an explicit list of what belongs to later
-> slices. SpecKit only sees the prompt and the constitution, so without the IDs it would
-> invent features."
+### Slide 7 · v1.0.0, six principles (S, 1:28–1:55)
 
-> "The spec has five stories that can each be tested alone: ad hoc logging, routines, rest,
-> reuse and backdating, and units and text size. It has 33 functional requirements, each citing
-> its source, and seven measurable success criteria."
+> "Version 1.0.0, in PR 56, replaced every placeholder with six principles: the approved design
+> is the baseline; offline durability, our only non-negotiable, meaning a confirmed set is never
+> lost; owner isolation; exact units and dates; a fast, accessible native app; and nothing is
+> done until a test or the simulator shows it."
 
-> "Clarify asked five questions. We accepted four of its recommendations and overrode one: data
-> recorded with no account moves into the first account that signs in. That one answer added a
-> storage requirement to P1."
+### Slide 8 · v1.1.0, the review (S, 1:55–2:20)
 
-## 4:50–6:30 · Plan, research and data model (S)
+> "We then reviewed it against our own design and found eight problems. The biggest: an old
+> scope file excluded rest timers and bodyweight that newer requirements include, so we added an
+> order of precedence. We also made tests mandatory, overriding SpecKit's default, and added
+> Principle Seven: build from specs, in slices P1 to P5. That's version 1.1.0, PR 57."
 
-**Show:** `docs/part3/prompts/05-plan-p1.md`, then `plan.md` Constitution Check, then
-`research.md` R3, R7 and R9, then `data-model.md` state transitions.
+### Slide 9 · v1.1.1, the patch (S, 2:20–2:35)
 
-> "The plan prompt fixed the stack and asked for three things. First, tests must run the same SQL
-> as the phone. Second, every confirmed change writes an outbox snapshot that P2 can upload
-> unchanged. Third, avoid the whole-app reloads that made our Part 2 apps feel laggy."
+> "Analyze later showed that setup tasks can't cite a requirement, so they now cite the plan or
+> a research decision. That wording fix is version 1.1.1."
 
-> "Research recorded thirteen decisions, each with alternatives. R3 is a small database port, so
-> the repository runs on expo-sqlite on the phone and on Node's built-in SQLite in tests. R7
-> stores weights as whole tenths in the unit you typed, so converting never drifts. R9 uses
-> scoped change events, so recording a set only refreshes the workout screen."
+### Slide 10 · Why we stopped (S, 2:35–3:00)
 
-> "The data model has the tables, the validation and three state machines: workout, set row and
-> rest countdown. We changed research and the data model during implementation whenever the
-> code proved them wrong. Research R13, the date stepper, was added while building story 4."
+> "Why did we stop there? Every SpecKit step had tested the constitution and it held. Every plan
+> passed the Constitution Check, seven out of seven; tasks came out test-first; and analyze found
+> the last wording problem. The only open question, where warm-ups and mobility go, was a scope
+> decision, not a broken rule, and we settled it in the P5 spec without changing a principle."
 
-## 6:30–8:10 · Tasks and analyze (D)
+## Part 3 · One full cycle on P1 (3:00–5:35)
 
-**Show:** `tasks.md` Phase 3 (US1), then PR #62 with the analyze report.
+### Slide 11 · Section (D, 3:00–3:04)
 
-> "Tasks produced 77 tasks in eight phases. Each story starts with failing tests, then domain
-> logic, then the repository, then the UI, and ends with a simulator check. For example, T030
-> records twenty sets, reopens the database and expects all twenty, with three injected storage
-> failures that must not appear as recorded."
+> "Now one full cycle in detail, on P1, offline workout recording."
 
-> "Analyze is read-only. It found one critical issue, one high, three medium and four low. We
-> fixed the first five. Twenty-six tasks gained explicit citations. Placeholder tabs let the
-> story 1 MVP build alone. The undo rule now matches between the spec and the data model. And we
-> added a task for the first-time-user timing, which had no task. That brings it to 78."
+### Slide 12 · Specify (D, 3:04–3:25)
 
-## 8:10–9:40 · Repeating the cycle for P2–P5, and implementation (S)
+> "SpecKit only sees the prompt and the constitution, so our prompt carried the requirement IDs
+> with their meanings, the validation limits, and what belongs to later slices. The spec has
+> five independently testable stories, 33 requirements and seven success criteria."
 
-**Show:** REPORT §7 PR table (#72 to #82), then the `specs/` folder with its five feature
-folders, then PR #78's commit list, then the end of `specs/005-goals-export/tasks.md` (analyze
-table), then `docs/part3/evidence/p2/14-release-live-signup-uploaded.png`.
+### Slide 13 · Clarify (D, 3:25–3:45)
 
-> "After P1 we ran the same cycle four more times. Each slice has one spec PR, covering specify,
-> clarify, plan, tasks and analyze, and one implement PR. That's P2 accounts and sync, P3 history
-> and the exercise library, P4 progress and the muscle map, and P5 goals, export, bodyweight,
-> reminders and warm-ups."
+> "Clarify asked five questions. We accepted four recommendations and overrode one: data logged
+> before signing up moves into the first account automatically. That changed storage already in
+> P1, which P2 relies on."
 
-> "In every spec PR the first commit is SpecKit's raw output and the next commits are our edits,
-> so the diff shows exactly what we changed. Clarify kept making real decisions. In P5 it settled
-> where warm-ups and mobility go, and it deferred the Live Activity in the spec instead of quietly
-> dropping it. The analyze table for each slice is at the end of its tasks file."
+### Slide 14 · Plan (S, 3:45–4:08)
 
-> "Every implement PR started with failing tests and ended with simulator screenshots in
-> docs/part3/evidence. When verification found a defect, we fixed it in the same PR and recorded
-> it in an artifact: research R23, migration v5, the P5 claim fix. That's Principle VI, verified
-> before claimed. PRs 80 to 82 connected our hosted Supabase project. A live test passes against
-> it, and signing up inside the app uploaded all 30 workouts on the phone."
+> "The plan has four layers: screens, domain rules, data and a UI kit. Key choices: tests run
+> the same SQL as the phone; every change writes an outbox entry for P2 to upload; weights are
+> stored exactly; and screens refresh only what changed, fixing the lag from Part 2."
 
-> "In total, 171 of 172 tasks are done and 206 tests pass. What isn't done, like the first-time
-> tester and the VoiceOver pass, is listed in section 8 of the report, not hidden. Thanks for
+### Slide 15 · Research (S, 4:08–4:25)
+
+> "research.md records thirteen decisions with rejected alternatives. Four changed while we
+> built, and each change went back into the file, like R6, after Hang Clean was misclassified as
+> a timed exercise."
+
+### Slide 16 · Data model (S, 4:25–4:40)
+
+> "The data model has ten tables, rules like one active workout per owner, and three state
+> machines: workout, set row and rest timer."
+
+### Slide 17 · Tasks (D, 4:40–4:58)
+
+> "Tasks gave us 77 tasks in eight phases, always tests first, then domain, repository, screens
+> and a simulator check. T030, for example, records 20 sets, reopens the database and expects
+> all 20."
+
+### Slide 18 · Analyze (D, 4:58–5:15)
+
+> "Analyze is read-only and found nine issues. We fixed the five most serious: missing
+> citations, a mismatched undo rule, and a missing task for first-time-user timing. The critical
+> one led to the constitution patch."
+
+### Slide 19 · Implementation (D, 5:15–5:35)
+
+> "We built P1 one story per pull request, checking each on the simulator in airplane mode.
+> Tests grew from 29 to 104, and four surprises were written back into research or the plan."
+
+## Part 4 · P2 to P5, and the results (5:35–9:15)
+
+### Slide 20 · Section (S, 5:35–5:40)
+
+> "We repeated the cycle four more times, one spec PR and one implement PR per slice."
+
+### Slide 21 · P2, accounts and sync (S, 5:40–6:10)
+
+> "P2 adds accounts and sync without touching recording, because P1 already had the outbox.
+> If two phones edit the same record, both versions stay until the lifter chooses. The plan uses
+> Supabase with row-level security and one checked write function, tested with real Postgres in
+> PGlite. Building it uncovered a P1 bug, fixed in migration three and research R23."
+
+### Slide 22 · P3, history and library (S, 6:10–6:30)
+
+> "P3 adds History and Library: browse, filter and correct past workouts, custom exercises, and
+> how to perform each exercise on a body figure. A stuck database migration found on the
+> simulator was fixed with migration five."
+
+### Slide 23 · P4, progress (D, 6:30–6:55)
+
+> "P4 shows progress: exercise graphs, weekly volume, a muscle map and a monthly report, all
+> read-only. Analyze caught that warm-ups couldn't be excluded, so the query counts only working
+> sets. In our final review we found the P4 spec had been committed as a blank template, and
+> restored it from the plan and tasks in PR 85."
+
+### Slide 24 · P5, goals and more (D, 6:55–7:20)
+
+> "P5 adds goals, bodyweight, CSV export, reminders and warm-up sets. Its clarify round settled
+> the warm-up question: warm-ups built, mobility and the Live Activity deferred and written down.
+> Its plan has our only Complexity Tracking entry, rebuilding a table because SQLite can't change
+> a check constraint."
+
+### Slide 25 · Live cloud (S, 7:20–7:45)
+
+> "Finally we connected a real Supabase project. Signing up in the app uploaded everything on
+> the phone: thirty workouts, settings, a custom exercise, a goal and two bodyweight readings. A
+> live test also checks that one user can't see another's data."
+
+### Slide 26 · Specs are living documents (S, 7:45–8:10)
+
+> "Whenever building proved an artifact wrong, we fixed the artifact in the same pull request,
+> not just the code. This table shows examples from every slice; the full list is in section
+> eight of the report."
+
+### Slide 27 · By the numbers (D, 8:10–8:35)
+
+> "In total: 24 stories, 97 requirements, 44 research decisions, 171 of 172 tasks and 206 tests.
+> Every plan passed the Constitution Check, and every slice was checked on the simulator."
+
+### Slide 28 · Where it stands (D, 8:35–9:15)
+
+> "What's still open is listed in the report: timing with a first-time tester, a VoiceOver pass
+> and an airplane-mode run on a real iPhone, and the two features deferred in P5. Thanks for
 > watching."
+
+---
+
+*Recording tips: present the deck full screen and keep this script on a second screen or your
+phone. If you run long, shorten slides 15, 16 and 26 first.*
