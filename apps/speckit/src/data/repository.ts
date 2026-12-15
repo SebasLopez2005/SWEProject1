@@ -674,7 +674,6 @@ export class Repository {
     });
   }
 
-  /** FR-018: substring search ignoring case, optional muscle filter, recent first. */
   /** FR-018, P3 FR-314: catalog plus this owner's custom exercises; archived hidden unless asked. */
   async searchExercises(q: { text: string; muscle?: string; equipment?: string; includeArchived?: boolean; limit?: number }): Promise<Exercise[]> {
     const where: string[] = ['(custom = 0 OR owner_id = ?)'];
@@ -695,8 +694,9 @@ export class Repository {
     }
     const rows = await this.db.all<ExerciseRow & { last_used_at: number | null }>(
       `SELECT * FROM exercise ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
-        ORDER BY (last_used_at IS NULL), last_used_at DESC, name COLLATE NOCASE LIMIT ?`,
-      [...params, q.limit ?? 200],
+        ORDER BY (last_used_at IS NULL), last_used_at DESC, name COLLATE NOCASE${q.limit ? ' LIMIT ?' : ''}`,
+      // No default cap: the Library and picker list the whole catalog (876 + custom) in a FlatList.
+      q.limit ? [...params, q.limit] : params,
     );
     const recent = rows.filter((r) => r.last_used_at != null).slice(0, 10);
     const rest = rows.filter((r) => !recent.includes(r)).sort((a, b) => a.name.localeCompare(b.name));
