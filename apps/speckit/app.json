@@ -44,6 +44,12 @@
         "projectId": "118dfd56-1cc0-4809-8eb5-5de362bac019"
       }
     },
-    "owner": "swiftlycrdev"
+    "owner": "swiftlycrdev",
+    "updates": {
+      "url": "https://u.expo.dev/118dfd56-1cc0-4809-8eb5-5de362bac019"
+    },
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    }
   }
 }

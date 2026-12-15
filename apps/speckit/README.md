@@ -40,6 +40,14 @@ implementation:
   - `fitnesslog://start/today` starts today's routine, `fitnesslog://start/<routine id>` a
     specific one; an unfinished workout is resumed instead.
 
+- **Over-the-air updates (EAS Update):**
+  - production builds listen on the `production` channel; `runtimeVersion` uses the
+    `fingerprint` policy, so an update only reaches builds with the same native code;
+  - publish a JavaScript/asset change with `npm run update -- -m "what changed"` (loads the
+    Supabase URL and publishable key from the EAS production environment);
+  - native changes (new native packages, `app.json` plugin or permission changes, a new icon)
+    still need `npx eas-cli@latest build -p ios --profile production --auto-submit`.
+
 The source of truth for behaviour is the spec, not this README:
 
 | Artifact | Path |

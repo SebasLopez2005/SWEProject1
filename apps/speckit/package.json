@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
     "test": "vitest run",
-    "catalog:build": "node scripts/build-catalog.mjs"
+    "catalog:build": "node scripts/build-catalog.mjs",
+    "update": "npx eas-cli@latest update --channel production --environment production --platform ios"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
@@ -25,6 +26,7 @@
     "expo-router": "~58.0.33",
     "expo-sqlite": "~58.0.18",
     "expo-status-bar": "~58.0.5",
+    "expo-updates": "~58.0.23",
     "react": "19.3.0",
     "react-native": "0.88.1",
     "react-native-body-highlighter": "^3.2.0",
