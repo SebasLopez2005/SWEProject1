@@ -315,7 +315,13 @@ ALTER TABLE set_row_v6 RENAME TO set_row;
 CREATE INDEX set_entry ON set_row (entry_id, position);
 `;
 
-const MIGRATIONS: readonly string[] = [V1, V2, V3, V4, V5, V6];
+// v7 — weekly plan: which routine is scheduled on each weekday (Expo numbering, 1 = Sunday).
+// Stored as a JSON object {"2": "<routine id>", ...} and synced inside the settings record.
+const V7 = `
+ALTER TABLE settings ADD COLUMN schedule TEXT NOT NULL DEFAULT '{}';
+`;
+
+const MIGRATIONS: readonly string[] = [V1, V2, V3, V4, V5, V6, V7];
 
 /** Runs pending migrations; `upTo` stops early (tests build older database states with it). */
 export async function migrate(driver: SqlDriver, upTo: number = MIGRATIONS.length): Promise<void> {

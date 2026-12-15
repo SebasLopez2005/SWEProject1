@@ -71,6 +71,11 @@ export default function SettingsScreen() {
         <ListRow title="Monthly report" subtitle="Sessions, sets, volume and new bests" onPress={() => router.push('/settings/report' as Href)} />
         <ListRow title="Goals" subtitle="Target loads for your lifts" onPress={() => router.push('/settings/goals' as Href)} />
         <ListRow title="Bodyweight" subtitle="Optional log and trend" onPress={() => router.push('/settings/bodyweight' as Href)} />
+        <ListRow
+          title="Weekly plan"
+          subtitle={`${Object.keys(settings.schedule).length} planned ${Object.keys(settings.schedule).length === 1 ? 'day' : 'days'} a week`}
+          onPress={() => router.push('/settings/schedule' as Href)}
+        />
       </Group>
 
       <SectionHeader title="Your data and alerts" />

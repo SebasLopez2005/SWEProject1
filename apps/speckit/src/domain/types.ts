@@ -21,6 +21,8 @@ export type Settings = {
   reminders: { enabled: boolean; weekdays: number[]; time: string };
   /** P5 TR-13: local alert when the rest countdown ends. */
   restAlert: boolean;
+  /** Weekly plan: Expo weekday key ("1" = Sunday) → routine id; missing days are rest days. */
+  schedule: Partial<Record<'1' | '2' | '3' | '4' | '5' | '6' | '7', string>>;
 };
 
 export type Exercise = {

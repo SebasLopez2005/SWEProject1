@@ -34,6 +34,12 @@ implementation:
   - workout reminders and a rest-end alert;
   - warm-up sets.
 
+- **After the course, weekly plan and widget link:**
+  - Profile → Weekly plan assigns one routine per weekday (synced inside the settings record);
+  - the Train tab shows today's planned routine;
+  - `fitnesslog://start/today` starts today's routine, `fitnesslog://start/<routine id>` a
+    specific one; an unfinished workout is resumed instead.
+
 The source of truth for behaviour is the spec, not this README:
 
 | Artifact | Path |

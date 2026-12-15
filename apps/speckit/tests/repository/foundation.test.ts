@@ -58,6 +58,7 @@ describe('repository foundation', () => {
       bodyweightTarget: null,
       reminders: { enabled: false, weekdays: [], time: '18:00' },
       restAlert: false,
+      schedule: {},
     });
   });
 

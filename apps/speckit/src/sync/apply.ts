@@ -2,7 +2,7 @@
 // transactions; the repository remains the only writer during normal use (plan.md).
 import type { SqlDriver } from '../data/driver';
 import { normalizeName } from '../domain/validation';
-import { applyBodyweight, applyGoal, parseDays } from '../data/p5';
+import { applyBodyweight, applyGoal, cleanSchedule, parseDays } from '../data/p5';
 import type { Unit } from '../domain/types';
 import type { SyncAggregateType } from './types';
 
@@ -79,6 +79,7 @@ export type SettingsPayload = {
   bodyweightTarget?: { loadTenths: number; unit: Unit; date?: string | null } | null;
   reminders?: { enabled: boolean; weekdays: number[]; time: string };
   restAlert?: boolean;
+  schedule?: Record<string, string>;
 };
 export type ExercisePayload = {
   name: string;
@@ -163,16 +164,18 @@ export async function applySettings(tx: SqlDriver, owner: string, p: SettingsPay
   const r = p.reminders ?? { enabled: false, weekdays: [], time: '18:00' };
   await tx.run(
     `INSERT INTO settings (owner_id, unit, show_equivalent, text_scale, default_rest_s, body_figure, bw_target_tenths, bw_target_unit, bw_target_date,
-       reminders_enabled, reminder_days, reminder_time, rest_alert) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       reminders_enabled, reminder_days, reminder_time, rest_alert, schedule) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (owner_id) DO UPDATE SET unit = excluded.unit, show_equivalent = excluded.show_equivalent,
        text_scale = excluded.text_scale, default_rest_s = excluded.default_rest_s, body_figure = excluded.body_figure,
        bw_target_tenths = excluded.bw_target_tenths, bw_target_unit = excluded.bw_target_unit, bw_target_date = excluded.bw_target_date,
        reminders_enabled = excluded.reminders_enabled, reminder_days = excluded.reminder_days, reminder_time = excluded.reminder_time,
-       rest_alert = excluded.rest_alert`,
+       rest_alert = excluded.rest_alert, schedule = excluded.schedule`,
     [
       owner, p.unit, p.showEquivalent ? 1 : 0, p.textScale, p.defaultRestSeconds, p.bodyFigure === 'female' ? 'female' : 'male',
       t?.loadTenths ?? null, t?.unit ?? null, t?.date ?? null, r.enabled ? 1 : 0, JSON.stringify(parseDays(JSON.stringify(r.weekdays ?? []))),
       /^[0-2][0-9]:[0-5][0-9]$/.test(r.time) ? r.time : '18:00', p.restAlert ? 1 : 0,
+      // Ids are kept even if the routine has not arrived yet; readers skip ids they cannot find.
+      JSON.stringify(cleanSchedule(p.schedule)),
     ],
   );
 }

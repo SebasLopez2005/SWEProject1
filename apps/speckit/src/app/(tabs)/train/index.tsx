@@ -16,9 +16,10 @@ export default function Train() {
   // FR-032: paired buttons stack above 150 % text so their labels never wrap mid-button.
   const pairDirection = useTextScale() > 1.5 ? 'column' : 'row';
   const pairItem = pairDirection === 'row' ? { flex: 1 } : undefined;
-  const { data } = useScoped(['activeWorkout', 'routines'], async () => ({
+  const { data } = useScoped(['activeWorkout', 'routines', 'settings'], async () => ({
     active: await repo.getActiveWorkout(),
     routines: await repo.listRoutines(),
+    planned: await repo.scheduledRoutine(),
   }));
   const [error, setError] = useState<string | null>(null);
   const [earlier, setEarlier] = useState<string | null>(null);
@@ -38,6 +39,7 @@ export default function Train() {
     }
   };
   const routines = data?.routines ?? [];
+  const planned = data?.planned ?? null;
 
   const startRoutine = async (id: string) => {
     try {
@@ -112,6 +114,18 @@ export default function Train() {
         </Card>
       ) : (
         <View style={{ gap: space.sm }}>
+          {planned ? (
+            <Card style={{ borderWidth: 1, borderColor: colors.accent }}>
+              <AppText variant="caption" color={colors.accent} weight="700">
+                PLANNED FOR TODAY
+              </AppText>
+              <AppText variant="headline">{planned.name}</AppText>
+              <AppText variant="secondary" color={colors.muted}>
+                {planned.items.map(describeItem).join(' · ')}
+              </AppText>
+              <Button title={`Start ${planned.name}`} onPress={() => startRoutine(planned.id)} accessibilityLabel={`Start today's routine, ${planned.name}`} />
+            </Card>
+          ) : null}
           {routines.length ? (
             <>
               <SectionHeader title="Start a routine" />

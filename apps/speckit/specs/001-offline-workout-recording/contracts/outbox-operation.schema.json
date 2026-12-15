@@ -507,6 +507,18 @@
         "restAlert": {
           "type": "boolean",
           "description": "P5 TR-13"
+        },
+        "schedule": {
+          "description": "Weekly plan: Expo weekday key (1 = Sunday) to routine id; missing days are rest days.",
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[1-7]$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
         }
       }
     },

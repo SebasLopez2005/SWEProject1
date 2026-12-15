@@ -8,6 +8,8 @@ import { loadRoutines, routinePayload } from './routines';
 export type Goal = { id: string; exerciseId: string; exerciseName: string; targetLoadTenths: number; targetUnit: Unit; minReps: number; deadline: string | null; createdAt: number };
 export type BodyweightReading = { id: string; date: string; loadTenths: number; unit: Unit };
 export type Reminders = { enabled: boolean; weekdays: number[]; time: string };
+/** Weekly plan: Expo weekday ("1" = Sunday … "7" = Saturday) → routine id. Missing days are rest days. */
+export type Schedule = Partial<Record<'1' | '2' | '3' | '4' | '5' | '6' | '7', string>>;
 export type BodyweightTarget = { loadTenths: number; unit: Unit; date: string | null } | null;
 
 type GoalRow = { id: string; exercise_id: string; name: string; target_load_tenths: number; target_unit: Unit; min_reps: number; deadline: string | null; created_at: number };
@@ -51,7 +53,26 @@ export type SettingsRowFull = {
   reminder_days: string;
   reminder_time: string;
   rest_alert: number;
+  schedule: string;
 };
+
+/** Keeps only weekday keys 1–7 with non-empty string ids; anything else is dropped. */
+export function cleanSchedule(v: unknown): Schedule {
+  const out: Schedule = {};
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
+  for (const [k, id] of Object.entries(v as Record<string, unknown>)) {
+    if (/^[1-7]$/.test(k) && typeof id === 'string' && id.length > 0 && id.length <= 100) out[k as keyof Schedule] = id;
+  }
+  return out;
+}
+
+export function parseSchedule(json: string | null | undefined): Schedule {
+  try {
+    return cleanSchedule(JSON.parse(json ?? '{}'));
+  } catch {
+    return {};
+  }
+}
 
 export function parseDays(json: string): number[] {
   try {
@@ -72,6 +93,7 @@ export function settingsPayloadFromRow(r: SettingsRowFull) {
     bodyweightTarget: r.bw_target_tenths && r.bw_target_unit ? { loadTenths: r.bw_target_tenths, unit: r.bw_target_unit, date: r.bw_target_date } : null,
     reminders: { enabled: r.reminders_enabled === 1, weekdays: parseDays(r.reminder_days), time: r.reminder_time },
     restAlert: r.rest_alert === 1,
+    schedule: parseSchedule(r.schedule),
   };
 }
 

@@ -4,6 +4,7 @@
 // methods to this class.
 import type { ChangeScope } from '../state/changes';
 import { isFutureDate, isValidDateString, todayLocal } from '../domain/dates';
+import { expoWeekday } from '../domain/reminders';
 import { buildExport, type ExportChoice, type ExportFile } from './exportData';
 import { evaluateGoal, type GoalStatus } from '../domain/goals';
 import { prefillAdHoc, type Prefill } from '../domain/prefill';
@@ -28,7 +29,7 @@ import {
 
 import { loadRoutines, routinePayload, type RoutineItemInput, type RoutineView } from './routines';
 import { earliestFinishedDate, loadProgressWorkouts } from './progress';
-import { goalPayload, goalSets, listBodyweight, listGoals, settingsPayloadFromRow, type BodyweightReading, type Goal, type SettingsRowFull } from './p5';
+import { cleanSchedule, goalPayload, goalSets, listBodyweight, listGoals, settingsPayloadFromRow, type BodyweightReading, type Goal, type SettingsRowFull } from './p5';
 import type { PWorkout } from '../domain/progress';
 import { exerciseHistory, listHistory, type ExerciseSession, type HistoryCursor, type HistoryFilters, type HistoryRow } from './history';
 
@@ -133,14 +134,22 @@ export class Repository {
     const rem = next.reminders;
     if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(rem.time)) throw new RepositoryError('VALIDATION', 'Choose a time of day.', 'reminders');
     const days = [...new Set(rem.weekdays)].filter((d) => Number.isInteger(d) && d >= 1 && d <= 7).sort((a, b) => a - b);
+    const schedule = cleanSchedule(next.schedule);
+    if (Object.keys(schedule).length !== Object.keys(next.schedule ?? {}).length) {
+      throw new RepositoryError('VALIDATION', 'Each day must be Sunday to Saturday with one routine.', 'schedule');
+    }
+    if (patch.schedule) {
+      const known = new Set((await loadRoutines(this.db, this.ownerId)).map((r) => r.id));
+      if (Object.values(schedule).some((id) => !known.has(id!))) throw new RepositoryError('VALIDATION', 'That routine no longer exists.', 'schedule');
+    }
 
     await this.mutate(['settings'], async (tx) => {
       await tx.run(
         `UPDATE settings SET unit = ?, show_equivalent = ?, text_scale = ?, default_rest_s = ?, body_figure = ?, bw_target_tenths = ?, bw_target_unit = ?,
-           bw_target_date = ?, reminders_enabled = ?, reminder_days = ?, reminder_time = ?, rest_alert = ? WHERE owner_id = ?`,
+           bw_target_date = ?, reminders_enabled = ?, reminder_days = ?, reminder_time = ?, rest_alert = ?, schedule = ? WHERE owner_id = ?`,
         [
           next.unit, next.showEquivalent ? 1 : 0, next.textScale, next.defaultRestSeconds, next.bodyFigure, t?.loadTenths ?? null, t?.unit ?? null,
-          t?.date ?? null, rem.enabled ? 1 : 0, JSON.stringify(days), rem.time, next.restAlert ? 1 : 0, this.ownerId,
+          t?.date ?? null, rem.enabled ? 1 : 0, JSON.stringify(days), rem.time, next.restAlert ? 1 : 0, JSON.stringify(schedule), this.ownerId,
         ],
       );
       const row = await tx.get<SettingsRowFull>('SELECT * FROM settings WHERE owner_id = ?', [this.ownerId]);
@@ -152,7 +161,7 @@ export class Repository {
         payload: settingsPayloadFromRow(row!),
       });
     });
-    return { ...next, reminders: { ...rem, weekdays: days } };
+    return { ...next, reminders: { ...rem, weekdays: days }, schedule };
   }
 
   // ---------------------------------------------------------------------------------------
@@ -699,6 +708,17 @@ export class Repository {
 
   async listRoutines(): Promise<RoutineView[]> {
     return loadRoutines(this.db, this.ownerId);
+  }
+
+  /**
+   * Weekly plan: the routine scheduled for `date` (default today), or null on a rest day. A
+   * scheduled id whose routine was deleted, or has not synced to this phone yet, reads as null.
+   */
+  async scheduledRoutine(date: string = this.today()): Promise<RoutineView | null> {
+    const id = (await this.getSettings()).schedule[String(expoWeekday(date)) as '1'];
+    if (!id) return null;
+    const [r] = await loadRoutines(this.db, this.ownerId, id);
+    return r ?? null;
   }
 
   async getRoutine(id: string): Promise<RoutineView> {
