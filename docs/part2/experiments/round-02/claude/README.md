@@ -3,7 +3,7 @@
 - **Date:** November 11, 2026. Claude Code session continuing from One Shot 1 (Claude Opus 5.5, model id `claude-opus-5-5`).
 - **Input:** the student's feedback on One Shot 1 (below). The One Shot 1 app is preserved as git tag `claude-one-shot-1` with screenshots in [round-01/claude](../../round-01/claude/README.md). `apps/chatgpt` was not opened.
 - **Design update first:** [ROUND_02_CLAUDE.md](../../../design/ROUND_02_CLAUDE.md) adds UI-04, UI-05, TR-07A and TR-06A with acceptance checks. The navigation, data-model, training-data, presentation-class and catalog/muscle sequence diagrams were updated, plus TRACEABILITY, the diagram index and the design check (`scripts/check_design.py` passes).
-- **Output:** [apps/claude](../../../../../apps/claude/README.md) on branch `claude/one-shot-2`. Evidence per requirement: [REQUIREMENTS.md](../../../../../apps/claude/REQUIREMENTS.md).
+- **Output:** [apps/claude](https://github.com/SebasLopez2005/SWEProject1/blob/archive/all-versions/apps/claude/README.md) on branch `claude/one-shot-2`. Evidence per requirement: [REQUIREMENTS.md](https://github.com/SebasLopez2005/SWEProject1/blob/archive/all-versions/apps/claude/REQUIREMENTS.md).
 
 ## Student feedback that drove this round
 
