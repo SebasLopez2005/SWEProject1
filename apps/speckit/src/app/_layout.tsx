@@ -3,6 +3,7 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View } from 'react-native';
+import { LiveActivityController } from '../state/liveActivity';
 import { SessionProvider, useSession } from '../state/session';
 import { NotificationsProvider } from '../state/notifications';
 import { SyncProvider } from '../state/sync';
@@ -60,6 +61,7 @@ export default function RootLayout() {
       <SessionProvider fallback={<Loading />}>
         <SyncProvider>
           <NotificationsProvider>
+            <LiveActivityController />
             <AppStack />
           </NotificationsProvider>
         </SyncProvider>

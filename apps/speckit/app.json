@@ -29,7 +29,14 @@
       "expo-router",
       "expo-sqlite",
       "expo-image",
-      "expo-notifications"
+      "expo-notifications",
+      [
+        "expo-widgets",
+        {
+          "bundleIdentifier": "com.swiftlycr.fitnesslog.speckit.widgets",
+          "groupIdentifier": "group.com.swiftlycr.fitnesslog.speckit"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
